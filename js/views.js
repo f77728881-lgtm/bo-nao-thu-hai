@@ -12,6 +12,7 @@ import { todayPriorities, closeDayCard } from './review.js';
 import { isInboxNote, inboxCount } from './notes.js';
 import { healthCard } from './health.js';
 import { inboxCard } from './inbox.js';
+import { banTinCard } from './bantin.js';
 import { isLocked } from './lock.js';
 import { micButton } from './voice.js';
 import * as gcal from './extcal.js';
@@ -117,6 +118,7 @@ export function todayView() {
         ${o(1, todayReadCard())}
         ${!statFilter ? o(5, askTipCard()) : ''}
         ${!off ? html`${o(7, upcomingTripCard())}${o(8, habitStrip())}` : ''}
+        ${!statFilter ? o(10, banTinCard()) : ''}
       </aside>
     </div>`;
 }
@@ -424,7 +426,7 @@ const pick = (table, list) => list.map((r) => (table === 'viec' ? taskRow(r) : t
 const sortOf = { viec: 'han', van_ban: 'han_xu_ly' };
 function lifeCard(a) {
   const head = (ic, t, n) => html`<div class="ans-h"><span>${ic} ${t}</span>${n !== undefined ? html`<small>${n}</small>` : ''}</div>`;
-  const ICON = { viec: '✅', van_ban: '📄', su_kien: '📅', ghi_chu: '🗒', inbox: '📥', du_an: '📁', sach: '📚', dia_diem: '📍', chuyen_di: '🧳', buoi_hoc: '🎓', nhat_ky_ngay: '🌙' };
+  const ICON = { viec: '✅', van_ban: '📄', su_kien: '📅', ghi_chu: '🗒', inbox: '📥', du_an: '📁', sach: '📚', dia_diem: '📍', chuyen_di: '🧳', buoi_hoc: '🎓', nhat_ky_ngay: '🌙', ban_tin: '📰' };
   const lst = (t, list) => (list.length ? html`<ul class="list">${pick(t, sortOf[t] ? list.slice().sort(byWhen(sortOf[t])) : list).slice(0, 40)}</ul>` : html`<p class="empty">Không có.</p>`);
   if (a.kind === 'list') return html`<section class="ans">${head(ICON[a.table] || '🔎', a.tieu_de, a.list.length)}${lst(a.table, a.list)}</section>`;
   if (a.kind === 'hom_nay') return html`<section class="ans">${head('☀️', 'Hôm nay')}

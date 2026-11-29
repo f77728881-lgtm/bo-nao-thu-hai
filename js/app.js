@@ -1,8 +1,11 @@
 // Khung app: điều hướng, thanh tab, nhập nhanh, đồng bộ định kỳ.
 import { isLocked, lockView, bindLock } from './lock.js';
 import { micButton } from './voice.js';
+import './emojicon.js';
+import './dnd.js';
 import { ibAction } from './inbox.js';
 import { openBanTin } from './bantin.js';
+import { openTaskActions } from './taskquick.js';
 import { CONFIG } from './config.js';
 import { Auth, isDemo } from './api.js';
 import * as store from './store.js';
@@ -47,6 +50,8 @@ const ROUTES = {
   para: () => paraView(),
   'danh-ba': () => V.contactsView(),
   viec: () => tasksView(),
+  'ma-tran': () => { V.setTaskMode('matrix'); return V.tasksView(); },
+  kanban: () => { V.setTaskMode('kanban'); return V.tasksView(); },
   'nhan-su': () => hrView(render),
   'tai-chinh': () => financeView(),
   'van-ban': () => V.docsView(),
@@ -60,6 +65,9 @@ function parseHash() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   return parts.length ? parts : ['hom-nay'];
 }
+
+/** Khóa nhận diện mục <details>: chỉ chữ và số (emoji có thể đã đổi thành icon). */
+const sumKey = (s) => s.textContent.replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
 function render() {
   if (!Auth.valid() && !store.all('viec').length && !isDemo()) return renderLogin();
@@ -84,8 +92,12 @@ function render() {
     document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === 'them'));
     bindLock(main, render); renderStatus(); return;
   }
+  // Giữ các mục đang mở (<details>) khi vẽ lại cùng trang: nhận diện bằng chữ ở dòng tóm tắt.
+  const openKeys = document.body.dataset.lastRoute === route ? new Set([...main.querySelectorAll('details[open] > summary')].map(sumKey)) : new Set();
+  document.body.dataset.lastRoute = route;
   main.innerHTML = view(arg).__raw;
-  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === route || (route === 'bang' && a.dataset.route === 'them')));
+  if (openKeys.size) main.querySelectorAll('details > summary').forEach((s) => { if (openKeys.has(sumKey(s))) s.parentElement.open = true; });
+  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === route || (route === 'bang' && a.dataset.route === 'them') || ((route === 'ma-tran' || route === 'kanban') && a.dataset.route === 'viec')));
   if (route === 'ghi-chu') bindNotes(main, render);
   if (route === 'hanh-trinh') bindTravel(main, render);
   if (route === 'cai-dat') bindSettings(main, render);
@@ -344,14 +356,15 @@ function openTarget(target, fromSheet, isBack = false) {
 }
 document.addEventListener('bnth-open', (e) => openTarget(e.detail, false));
 
-// ---------------- Vuốt trên điện thoại: việc (phải = xong, trái = mở); Inbox (phải = chọn chỗ xếp, trái = lưu trữ) ----------------
+// ---------------- Vuốt trên điện thoại: việc (phải = xong, trái = thao tác nhanh); Inbox (phải = chọn chỗ xếp, trái = lưu trữ) ----------------
 let swipe = null;
 main.addEventListener('touchstart', (e) => {
-  const row = e.target.closest('.row.task, .row.ib');
+  const row = e.target.closest('.row.task, .row.ib, .rm-row');
   if (!row || e.touches.length > 1) return;
   swipe = { row, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, locked: null };
 }, { passive: true });
 main.addEventListener('touchmove', (e) => {
+  if (window.__bnthDrag && swipe) { swipe.row.style.transform = ''; swipe = null; return; } // đang kéo thả
   if (!swipe) return;
   const dx = e.touches[0].clientX - swipe.x, dy = e.touches[0].clientY - swipe.y;
   if (swipe.locked === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) swipe.locked = Math.abs(dx) > Math.abs(dy) * 1.5 ? 'x' : 'y';
@@ -369,9 +382,9 @@ main.addEventListener('touchend', () => {
   row.classList.remove('swipe-done', 'swipe-open');
   if (locked !== 'x') return;
   if (row.dataset.ib) { if (dx > 70) ibAction('noi', row.dataset.ib); else if (dx < -70) ibAction('#3_Archive', row.dataset.ib); return; }
-  const id = row.dataset.open?.split('/')[1];
+  const id = row.dataset.open?.split('/')[1] || row.querySelector('[data-toggle-task]')?.dataset.toggleTask;
   if (dx > 70) row.querySelector('[data-toggle-task]')?.click();
-  else if (dx < -70 && id) openRecord('viec', id);
+  else if (dx < -70 && id) openTaskActions(id, (x) => openRecord('viec', x)); // vuốt trái: thao tác nhanh
 });
 
 // ---------------- Khởi động ----------------

@@ -1509,3 +1509,63 @@ html[data-theme="dark"] .sheet[class*="nc-"] .lk-list { background: rgba(0, 0, 0
 .bt-chua { font-size: .75rem; color: var(--yellow); background: var(--yellow-bg); padding: 0 6px; border-radius: 6px; white-space: nowrap; }
 .bt-h { margin: 18px 0 6px; font-size: 1rem; }
 .fail-row { padding: 10px 14px; } .fail-row small { display: block; color: var(--red); } .fail-acts { display: flex; gap: 8px; margin-top: 8px; }
+
+/* Icon thay emoji (đồng bộ mọi máy) */
+.ic-e { width: 1.1em; height: 1.1em; vertical-align: -0.18em; display: inline-block; }
+.ic-ok { color: var(--green); } .ic-warn { color: #ff9500; } .ic-fire { color: #ff6b00; } .ic-mute { color: var(--muted); }
+
+/* Chọn ngày nhanh */
+.date-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.dq { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 99px; padding: 4px 11px; font-size: .8125rem; cursor: pointer; }
+.dq.on { background: var(--primary); color: var(--primary-ink, #fff); border-color: transparent; }
+.dq[data-dq="x"] { color: var(--muted); }
+
+/* Thao tác nhanh trên dòng việc */
+.qa-hover { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .row.task, .rm-row { position: relative; }
+  .qa-hover { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; opacity: 0; pointer-events: none; transition: opacity .12s; }
+  .row.task:hover .qa-hover, .rm-row:hover .qa-hover, .qa-hover:focus-within { opacity: 1; pointer-events: auto; }
+  .qa-hover button { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 8px; padding: 3px 9px; font-size: .78rem; cursor: pointer; box-shadow: var(--shadow); }
+  .qa-hover button:hover { background: var(--primary); color: var(--primary-ink, #fff); border-color: transparent; }
+}
+.rm-row.swipe-done { background: var(--green-bg); } .rm-row.swipe-open { background: var(--blue-bg); }
+.rm-row { transition: transform .15s ease-out, background .15s; touch-action: pan-y; }
+.qa-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.qa-big { padding: 12px 6px; border-radius: 12px; border: 0; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 500; cursor: pointer; }
+.qa-big:active { background: var(--primary); color: var(--primary-ink, #fff); }
+
+/* Kéo thả ma trận / Kanban */
+.drag-ghost { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; list-style: none; background: var(--surface); border-radius: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, .22); opacity: .95; }
+.drag-src { opacity: .35; }
+body.dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+[data-drop-quad].drop-on, [data-drop-status].drop-on { outline: 2px dashed var(--primary); outline-offset: -4px; background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+[data-drop-quad] .row.task, [data-drop-status] .row.task { cursor: grab; }
+[data-drop-quad] .list:empty, [data-drop-status] .list:empty { min-height: 48px; }
+
+/* Soạn ghi chú: đọc đã định dạng, thanh định dạng, tóm tắt */
+.ne-view { min-height: 140px; padding: 4px 0 12px; line-height: 1.6; font-size: 1rem; cursor: text; overflow-wrap: anywhere; }
+.ne-view p { margin: 0 0 4px; } .ne-view .md-gap { height: 10px; }
+.ne-view h3 { font-size: 1.2rem; margin: 12px 0 6px; } .ne-view h4 { font-size: 1.05rem; margin: 10px 0 4px; }
+.ne-view ul, .ne-view ol { margin: 4px 0 8px; padding-left: 22px; }
+.ne-view ul.md-check { list-style: none; padding-left: 2px; }
+.ne-view .md-check li { display: flex; gap: 8px; align-items: baseline; } .ne-view .md-check li.done { color: var(--muted); text-decoration: line-through; }
+.md-box { flex: none; width: 16px; height: 16px; border: 1.5px solid var(--muted); border-radius: 4px; display: inline-grid; place-items: center; font-size: .7rem; }
+.ne-view blockquote { margin: 6px 0; padding: 4px 12px; border-left: 3px solid var(--primary); color: var(--muted); }
+.ne-view mark, .n-text mark { background: color-mix(in srgb, #ffd54a 60%, transparent); color: inherit; padding: 0 2px; border-radius: 3px; }
+.ne-view a { color: var(--primary); }
+.ne-sumcard { margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--primary) 10%, transparent); line-height: 1.5; }
+.ne-sumlab { display: block; font-size: .75rem; font-weight: 600; color: var(--primary); margin-bottom: 2px; }
+.ne-sumtop { margin: 4px 0 8px; } .ne-sumtop label { display: block; font-size: .75rem; color: var(--primary); font-weight: 600; margin-bottom: 4px; }
+.ne-sumtop textarea { width: 100%; border: 0; border-radius: 10px; padding: 8px 10px; background: color-mix(in srgb, var(--primary) 8%, transparent); font: inherit; color: inherit; resize: vertical; }
+.ne-fmt { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 4px 2px; margin: 0 -8px 4px; width: calc(100% + 16px); border-bottom: .5px solid rgba(0, 0, 0, .08); }
+.ne-fmt::-webkit-scrollbar { display: none; }
+.ne-fmt button { flex: none; min-width: 36px; height: 34px; border: 0; border-radius: 8px; background: none; color: var(--text); font: 600 .95rem/1 inherit; cursor: pointer; }
+.ne-fmt button:active, .ne-fmt button:hover { background: rgba(118, 118, 128, .14); }
+.ne-fmt .ne-sumbtn { padding: 0 10px; font-size: .82rem; color: var(--primary); } .ne-fmt .ne-sumbtn.on { background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.ne-sep { flex: none; width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+.ne-bar { flex-wrap: wrap; }
+.ne-bar .ne-fmt { flex-wrap: nowrap; justify-content: flex-start; }
+.ne-fmt button { min-width: 30px; padding: 0 5px; }
+.rm-views { display: flex; gap: 8px; margin: 14px 0 4px; } .rm-view { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 8px; border-radius: 12px; background: var(--surface); color: var(--text); text-decoration: none; font-size: .875rem; font-weight: 500; }
+.rm-view .ic { width: 16px; height: 16px; color: var(--primary); }

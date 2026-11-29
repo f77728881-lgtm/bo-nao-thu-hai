@@ -226,11 +226,12 @@ export function tasksView() {
   }
 
   return html`
-    <header class="page-head"><h1>Việc</h1>
+    <header class="page-head"><h1>${taskMode === 'kanban' ? 'Bảng Kanban' : 'Ma trận ưu tiên'}</h1>
       <div class="seg" role="tablist">
-        ${[['list', 'Danh sách'], ['matrix', 'Eisenhower'], ['kanban', 'Kanban']].map(([k, l]) => html`<button role="tab" class="${taskMode === k ? 'on' : ''}" data-task-mode="${k}">${l}</button>`)}
+        <a href="#/viec">Danh sách</a>${[['matrix', 'Eisenhower', '#/ma-tran'], ['kanban', 'Kanban', '#/kanban']].map(([k, l, h]) => html`<a role="tab" class="${taskMode === k ? 'on' : ''}" href="${h}">${l}</a>`)}
       </div>
     </header>
+    <p class="hint">Kéo một việc sang ô${taskMode === 'kanban' ? '/cột' : ''} khác để đổi ${taskMode === 'kanban' ? 'trạng thái' : 'mức gấp, quan trọng'}. Trên điện thoại: chạm giữ việc rồi kéo.</p>
     <div class="filters">
       <select data-task-filter="area" aria-label="Lọc lĩnh vực"><option value="">Mọi lĩnh vực</option>${areas.map((a) => html`<option value="${a.id}" ${taskFilter.area === a.id ? raw('selected') : ''}>${a.bieu_tuong || ''} ${a.ten}</option>`)}</select>
       <select data-task-filter="show" aria-label="Lọc trạng thái"><option value="open" ${taskFilter.show === 'open' ? raw('selected') : ''}>Chưa xong</option><option value="all" ${taskFilter.show === 'all' ? raw('selected') : ''}>Tất cả</option></select>

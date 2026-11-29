@@ -1,7 +1,7 @@
 // Mở/sửa/tạo bản ghi bất kỳ bằng biểu mẫu sinh từ lược đồ máy chủ.
 import * as store from './store.js';
 import { call } from './api.js';
-import { html, raw, esc, fold, whenLabel, fmtDate } from './util.js';
+import { html, raw, esc, fold, whenLabel, fmtDate, today, addDays } from './util.js';
 import { openSheet, label, TABLE_META, toast, errorToast, closeSheet } from './ui.js';
 import { askBox } from './claude.js';
 import { PRESETS, tenLap } from './laplai.js';
@@ -36,13 +36,26 @@ const CREATE = {
   ghi_chu: ['tieu_de', 'noi_dung', 'nhan'],
   nguoi: ['ten', 'don_vi', 'chuc_vu', 'dien_thoai'],
   du_an: ['ten', 'han', 'linh_vuc_id', 'ket_qua'],
-  chuyen_di: ['ten', 'diem_den', 'tu_ngay', 'den_ngay', 'loai']
+  chuyen_di: ['ten', 'diem_den', 'tu_ngay', 'den_ngay', 'loai'],
+  thoi_quen: ['ten', 'loai', 'gio_nhac', 'tan_suat', 'ban_2_phut', 'bieu_tuong']
 };
 const SHORT = new Set(['bool', 'date', 'num', 'ref', 'enum']);
 const hasVal = (x) => x !== undefined && x !== null && x !== '' && x !== false && !(Array.isArray(x) && !x.length);
 /** Lựa chọn ít, chữ ngắn → hiện thành nút chạm thay cho ô thả xuống. */
 const asChips = (f) => f.type === 'enum' && f.values.length <= 4 && f.values.join('').length <= 40;
 const HIDDEN = new Set(['id', 'created_at', 'updated_at', 'archived', 'cal_event_id', 'cal_pending', 'hoan_thanh_luc', 'nguon', 'checklist', 'tim_hieu', 'lich_trinh', 'dat_cho']);
+
+/** Nút chọn ngày nhanh: Hôm nay · Mai · Thứ 2 tới · Cuối tuần · Xóa. */
+const QUICK_DAYS = [['0', 'Hôm nay'], ['1', 'Mai'], ['mon', 'Thứ 2 tới'], ['sat', 'Cuối tuần'], ['x', 'Xóa']];
+const dateChips = (id) => html`<div class="date-chips" role="group" aria-label="Chọn nhanh">${QUICK_DAYS.map(([k, l]) => html`<button type="button" class="dq" data-dq="${k}" data-dq-for="${id}">${l}</button>`)}</div>`;
+export function quickDay(k, t = today()) {
+  const wd = new Date(t + 'T00:00:00Z').getUTCDay(); // 0 = CN
+  if (k === '0') return t;
+  if (k === '1') return addDays(t, 1);
+  if (k === 'mon') return addDays(t, ((8 - wd) % 7) || 7);
+  if (k === 'sat') return addDays(t, (6 - wd + 7) % 7);
+  return '';
+}
 
 function fieldInput(table, k, f, v) {
   const id = `f-${k}`;
@@ -64,11 +77,11 @@ function fieldInput(table, k, f, v) {
       if (asChips(f)) return html`<div class="field">${html`<label>${f.label || label(k)}</label>`}<div class="seg seg-pick">${f.values.map((o) => html`<label><input type="radio" name="${k}" value="${o}" ${o === v ? raw('checked') : ''}><span>${o}</span></label>`)}</div></div>`;
       return html`<div class="field">${lab}<select id="${id}" name="${k}"><option value=""></option>${f.values.map((o) => html`<option ${o === v ? raw('selected') : ''}>${o}</option>`)}</select></div>`;
     case 'date':
-      return html`<div class="field">${lab}<input id="${id}" name="${k}" type="date" value="${v || ''}"></div>`;
+      return html`<div class="field">${lab}<input id="${id}" name="${k}" type="date" value="${v || ''}">${dateChips(id)}</div>`;
     case 'when': {
       const d = v ? v.slice(0, 10) : '';
       const t = v && v.length > 10 ? v.slice(11, 16) : '';
-      return html`<div class="field">${lab}<div class="when"><input id="${id}" name="${k}" type="date" value="${d}"><input name="${k}__time" type="time" value="${t}" aria-label="Giờ"></div></div>`;
+      return html`<div class="field">${lab}<div class="when"><input id="${id}" name="${k}" type="date" value="${d}"><input name="${k}__time" type="time" value="${t}" aria-label="Giờ"></div>${dateChips(id)}</div>`;
     }
     case 'ref': {
       const opts = store.all(f.ref).sort((a, b) => fold(store.titleOf(f.ref, a)).localeCompare(fold(store.titleOf(f.ref, b))));
@@ -151,6 +164,12 @@ export function openRecord(table, id, defaults = {}) {
   const title = rec ? `${TABLE_META[table].icon} ${store.titleOf(table, rec)}` : `Thêm ${TABLE_META[table].label.toLowerCase()}`;
   // Trường bắt buộc: trình duyệt tự chặn nút Lưu và chỉ ra ô còn trống (không đóng biểu mẫu, không mất chữ).
   Object.keys(fields).filter((k) => fields[k].required).forEach((k) => form.querySelectorAll(`input[name="${k}"]:not([type=checkbox]):not([type=radio]), select[name="${k}"], textarea[name="${k}"]`).forEach((el) => { el.required = true; }));
+  form.querySelectorAll('[data-dq]').forEach((b) => b.addEventListener('click', () => {
+    const el = form.querySelector('#' + b.dataset.dqFor); if (!el) return;
+    el.value = quickDay(b.dataset.dq);
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    form.querySelectorAll(`[data-dq-for="${b.dataset.dqFor}"]`).forEach((x) => x.classList.toggle('on', x === b && b.dataset.dq !== 'x'));
+  }));
   const sheet = openSheet(form, { title, onClose: () => { if (location.hash.split('/').length > 2) history.replaceState(null, '', location.hash.split('/').slice(0, 2).join('/') || '#/hom-nay'); } });
 
   form.addEventListener('submit', async (e) => {

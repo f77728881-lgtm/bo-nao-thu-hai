@@ -131,6 +131,10 @@ export function areaName(id) {
 }
 
 /** Một dòng việc: ô tick + tên + hạn + nhãn. */
+/** Nút thao tác nhanh hiện khi rê chuột (máy tính); xử lý ở taskquick.js. */
+export const hoverActions = (v) => (v.trang_thai === 'Xong' ? '' : html`<span class="qa-hover">
+  <button type="button" data-qa-task="${v.id}|0" title="Hạn hôm nay">Hôm nay</button><button type="button" data-qa-task="${v.id}|1" title="Dời sang mai">Mai</button>${v.trang_thai !== 'Đang làm' ? html`<button type="button" data-qa-task="${v.id}|doing">Đang làm</button>` : ''}</span>`);
+
 export function taskRow(v, { showArea = true } = {}) {
   const done = v.trang_thai === 'Xong';
   const due = v.han ? whenLabel(v.han, { overdue: !done }) : '';
@@ -149,6 +153,7 @@ export function taskRow(v, { showArea = true } = {}) {
         ${v._pending ? html`<span class="tag tag-pending">chờ gửi</span>` : ''}
       </div>
     </div>
+    ${hoverActions(v)}
   </li>`;
 }
 

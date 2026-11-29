@@ -3,7 +3,7 @@
 // "Danh sách của tôi" = dự án đang chạy + lĩnh vực, chia nhóm Công việc / Cá nhân. Gõ thẳng "＋ Lời nhắc mới" cuối danh sách.
 import * as store from './store.js';
 import { html, raw, today, addDays, dayOf, fmtDate, weekdayName, whenLabel, fold } from './util.js';
-import { toast, errorToast } from './ui.js';
+import { hoverActions, toast, errorToast } from './ui.js';
 import { icon } from './icons.js';
 import { parse } from './quickadd.js';
 import { tenLap } from './laplai.js';
@@ -70,6 +70,7 @@ function reminderRow(v, { context = true } = {}) {
       ${note ? html`<div class="rm-note">${note.slice(0, 120)}</div>` : ''}
       <div class="rm-meta">${v.han ? html`<span class="${late ? 'late' : ''}">${whenLabel(v.han, { overdue: !done })}</span>` : ''}${context && proj ? html`<span>📁 ${proj.ten}</span>` : ''}${context && area ? html`<span>${area.bieu_tuong || '🗂'} ${area.ten}</span>` : ''}${isDof(v) ? html`<span>D-Office</span>` : ''}${v.lap_lai && !done ? html`<span title="Tích xong thì tự tạo kỳ sau">↻ ${tenLap(v.lap_lai)}</span>` : ''}</div>
     </div>
+    ${hoverActions(v)}
     <button class="rm-info" data-open="viec/${v.id}" aria-label="Chi tiết">${icon('dots')}</button>
   </li>`;
 }
@@ -115,6 +116,7 @@ export function tasksView() {
   const side = html`<div class="rm-side">
     <div class="rm-tiles">${SMART.map((s) => html`<button class="rm-tile ${cur === s.k ? 'on' : ''}" data-rm-list="${s.k}"><span class="rm-ti" style="background:${s.color}">${icon(s.ic)}</span><b>${s.k === 'done' ? '' : count(s.k)}</b><span class="rm-tn">${s.name}</span></button>`)}</div>
     ${Object.entries(groups).map(([g, lists]) => lists.length ? html`<h4 class="rm-lg">${g}</h4><ul class="rm-lists">${lists.map((l) => html`<li><button class="rm-li ${cur === l.k ? 'on' : ''}" data-rm-list="${l.k}"><span class="rm-ti sm" style="background:${l.kind === 'p' ? '#34c759' : '#007aff'}">${l.kind === 'p' ? icon('folder') : raw(`<span class="rm-emo">${l.rec.bieu_tuong || '•'}</span>`)}</span><span class="rm-ln">${l.name}</span><em>${count(l.k) || ''}</em></button></li>`)}</ul>` : '')}
+    <div class="rm-views"><a class="rm-view" href="#/ma-tran">${icon('grid')} Ma trận ưu tiên</a><a class="rm-view" href="#/kanban">${icon('list')} Bảng Kanban</a></div>
     <div class="rm-side-foot"><button class="link" data-new="du_an">＋ Dự án</button><button class="link" data-new="linh_vuc">＋ Lĩnh vực</button></div>
   </div>`;
   return html`<div class="rm ${mobileList ? 'in-list' : ''}">${side}<section class="rm-body">${listBody(cur)}</section></div>`;

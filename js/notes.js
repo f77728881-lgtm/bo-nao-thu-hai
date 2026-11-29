@@ -6,6 +6,7 @@ import { openSheet, toast, errorToast, onTyping } from './ui.js';
 import { icon } from './icons.js';
 import { stripHtml, addPhotos, openPhoto, onPhotos, thumbUrl } from './photos.js';
 import { askBox } from './claude.js';
+import { mdNote, mdInline, wrapSel, prefixLines } from './md.js';
 import { relatedHtml } from './links.js';
 import { PROMPT_LABEL, isPrompt, promptCardExtra, usePrompt, addStarterPrompts } from './prompts.js';
 
@@ -45,7 +46,7 @@ export function layer(n) {
 }
 /** Hiện **đậm** và ==tô sáng== (đã thoát HTML trước). */
 function rich(text) {
-  return esc(text).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/==([^=\n]+)==/g, '<mark>$1</mark>');
+  return String(text || '').split('\n').map((l) => mdInline(l.replace(/^#{1,2}\s+|^>\s?/, ''))).join('\n');
 }
 const words = (t) => new Set(fold(t || '').split(/[^a-z0-9]+/).filter((w) => w.length >= 3));
 /** Gợi ý dự án đang chạy phù hợp với ghi chú (trùng từ khóa với tên/mô tả dự án). */
@@ -106,7 +107,8 @@ export function parseChecklist(text) {
     return m ? { done: m[1].toLowerCase() === 'x', text: m[2] } : { done: null, text: line };
   });
 }
-const isChecklist = (n) => n.loai === 'Checklist' || parseChecklist(n.noi_dung).some((l) => l.done !== null);
+// Dạng danh sách việc khi loại là Checklist, hoặc mọi dòng có chữ đều là ô tích (ghi chú lẫn chữ thường + ô tích vẫn là văn bản).
+const isChecklist = (n) => n.loai === 'Checklist' || ((L) => L.length > 0 && L.every((l) => l.done !== null))(parseChecklist(n.noi_dung).filter((l) => l.done !== null || String(l.text || '').trim()));
 const toChecklistText = (items) => items.filter((i) => i.text.trim() || i.done).map((i) => `- [${i.done ? 'x' : ' '}] ${i.text}`).join('\n');
 
 // ---------------- Màn danh sách ----------------
@@ -363,7 +365,9 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
     checklist: n ? isChecklist(n) : checklist,
     loai: n?.loai && n.loai !== 'Checklist' ? n.loai : (tab === KHOI_TAB ? KHOI : tab === CH_TAB ? CAU_HOI : defaults.loai || 'Ghi chú'),
     tom_tat: n?.tom_tat || '', ly_do: n?.ly_do || '', cau_hoi_id: n?.cau_hoi_id || '', du_an_id: n?.du_an_id || defaults.du_an_id || '',
-    linh_vuc_id: n?.linh_vuc_id || defaults.linh_vuc_id || ''
+    linh_vuc_id: n?.linh_vuc_id || defaults.linh_vuc_id || '',
+    // Ghi chú đã có nội dung: mở ở chế độ đọc (đã định dạng); chạm vào chữ để sửa.
+    editing: !(n && String(n.noi_dung || '').trim()), showSum: !!n?.tom_tat
   };
   st.place = n ? paraOf(n) : defaults.du_an_id ? '@du_an' : PARA_KEYS.includes(tab) && tab !== '@du_an' && tab !== '@linh_vuc' ? tab : INBOX;
   if (!n && !st.nhan.length) st.nhan = [INBOX];
@@ -400,7 +404,9 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
       ${st.checklist
         ? html`<ul class="ne-items">${items.map((it, i) => html`<li class="${it.done ? 'done' : ''}"><input type="checkbox" data-i="${i}" ${it.done ? raw('checked') : ''} aria-label="Xong"><input class="ne-item" data-i="${i}" value="${it.text}" placeholder="Mục"><button class="icon-btn sm" data-del="${i}" aria-label="Xóa mục">✕</button></li>`)}
             <li class="ne-add"><span>＋</span><input class="ne-new" placeholder="Thêm mục" enterkeyhint="next"></li></ul>`
-        : html`<textarea class="ne-body" placeholder="Ghi chú…" rows="10">${st.noi_dung}</textarea>`}
+        : st.editing
+          ? html`${st.showSum || st.tom_tat ? html`<div class="ne-sumtop"><label>Tóm tắt (lớp 4) · 1–3 dòng bằng lời của anh</label><textarea class="ne-sum" rows="2" placeholder="Ý chính của ghi chú này là…">${st.tom_tat}</textarea></div>` : ''}<textarea class="ne-body" placeholder="Ghi chú…" rows="10">${st.noi_dung}</textarea>`
+          : html`${st.tom_tat ? html`<div class="ne-sumcard"><span class="ne-sumlab">Tóm tắt</span>${raw(mdInline(st.tom_tat))}</div>` : ''}<div class="ne-view" data-edit title="Chạm để sửa">${raw(mdNote(st.noi_dung))}</div>`}
       <div class="ne-photos">${stripHtml(n ? store.get('ghi_chu', n.id) || n : null, { editable: true })}</div>
       ${st.place === INBOX && n ? html`${suggestProjects({ ...n, tieu_de: st.tieu_de, noi_dung: st.noi_dung }).map((d) => html`<button class="n-suggest" data-place-proj="${d.id}">Gợi ý: xếp vào 📁 ${d.ten}</button>`)}` : ''}
       ${n ? relatedHtml('ghi_chu', { ...(store.get('ghi_chu', n.id) || n), du_an_id: st.du_an_id, linh_vuc_id: st.linh_vuc_id }) : ''}
@@ -411,7 +417,6 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
         ${st.place === '@linh_vuc' ? html`<label class="ne-lab2">Lĩnh vực<select class="ne-area"><option value="">— chọn lĩnh vực —</option>${store.all('linh_vuc').sort((a, b) => (a.thu_tu || 99) - (b.thu_tu || 99)).map((a) => html`<option value="${a.id}" ${a.id === st.linh_vuc_id ? raw('selected') : ''}>${a.bieu_tuong || ''} ${a.ten}</option>`)}</select></label>` : ''}
         <div class="ne-row"><span class="ne-lab">Chủ đề</span>${extraLabels({ nhan: st.nhan }).map((x) => html`<button class="chip on" data-rm-label="${x}">${x} ✕</button>`)}<input class="ne-label" placeholder="vd: Luật lao động, HSK" list="ne-labels"><datalist id="ne-labels">${[...new Set(store.all('ghi_chu').flatMap(extraLabels))].map((x) => html`<option value="${x}">`)}</datalist></div>
         <label class="ne-lab2">Vì sao đáng nhớ?<input class="ne-why" value="${st.ly_do}" placeholder="Điều làm mình thấy “à há”…"></label>
-        <label class="ne-lab2">Tóm tắt (lớp 4, 1–3 dòng bằng lời của mình)<textarea class="ne-sum" rows="2">${st.tom_tat}</textarea></label>
         <div class="ne-row"><span class="ne-lab">Loại</span>${['Ghi chú', 'Kiến thức', 'Biên bản họp', KHOI, CAU_HOI].map((l) => html`<button class="chip ${st.loai === l ? 'on' : ''}" data-loai="${l}">${l}</button>`)}</div>
         ${st.loai !== CAU_HOI ? html`<label class="ne-lab2">Gắn với câu hỏi lớn<select class="ne-q"><option value="">—</option>${store.all('ghi_chu').filter((q) => q.loai === CAU_HOI).map((q) => html`<option value="${q.id}" ${q.id === st.cau_hoi_id ? raw('selected') : ''}>${q.tieu_de || q.noi_dung.slice(0, 60)}</option>`)}</select></label>` : ''}
         <input class="ne-url" type="url" placeholder="Liên kết (tùy chọn)" value="${st.url}">
@@ -419,9 +424,12 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
         ${n ? html`<p class="meta">Nguồn: ${n.nguon || '—'}</p>` : ''}
       </details>
       <div class="ne-bar">
-        <div class="ne-pop up" data-popbox="fmt" hidden><button data-wrap="**"><b>B</b> In đậm (lớp 2)</button><button data-wrap="=="><mark class="ne-hl">A</mark> Tô sáng (lớp 3)</button><p class="hint">Bôi đen đoạn chữ trước rồi chọn.</p></div>
+        ${!st.checklist && st.editing ? html`<div class="ne-fmt" role="toolbar" aria-label="Định dạng">
+          <button data-wrap="**" title="Đậm (lớp 2)"><b>B</b></button><button data-wrap="_" title="Nghiêng"><i>I</i></button><button data-wrap="++" title="Gạch chân"><u>U</u></button><button data-wrap="~~" title="Gạch ngang"><s>S</s></button><button data-wrap="==" title="Tô sáng (lớp 3)"><mark class="ne-hl">A</mark></button>
+          <span class="ne-sep"></span><button data-pre="# " title="Tiêu đề">H</button><button data-pre="- " title="Gạch đầu dòng">•</button><button data-pre="1. " title="Đánh số">1.</button><button data-pre="- [ ] " title="Ô tích">☐</button><button data-pre="> " title="Trích dẫn">❝</button>
+          <span class="ne-sep"></span><button class="ne-sumbtn ${st.showSum || st.tom_tat ? 'on' : ''}" data-sum title="Tóm tắt ý chính (lớp 4)">Tóm tắt</button></div>` : ''}
         <div class="ne-pop up wide" data-popbox="ai" hidden>${n && (st.noi_dung || '').trim() ? raw(String(askBox('ghi_chu', { ...n, tieu_de: st.tieu_de, noi_dung: st.noi_dung }).__raw || '').replace('<details class="ask-box">', '<details class="ask-box" open>')) : html`<p class="hint">Viết vài dòng rồi nhờ Claude tóm tắt, tách việc, soạn văn bản…</p>`}</div>
-        ${!st.checklist ? html`<button class="ne-ib" data-pop="fmt" title="Định dạng" aria-label="Định dạng">${icon('textfmt')}</button>` : ''}
+        ${!st.checklist && !st.editing ? html`<button class="ne-ib" data-edit title="Sửa" aria-label="Sửa">${icon('pen')}</button>` : ''}
         <button class="ne-ib ${st.checklist ? 'on' : ''}" data-mode title="${st.checklist ? 'Chuyển thành văn bản' : 'Danh sách việc'}" aria-label="Danh sách">${icon('list')}</button>
         <label class="ne-ib ne-addph" title="Ảnh" aria-label="Thêm ảnh">${icon('camera')}<input type="file" accept="image/*" multiple hidden data-ph-input></label>
         ${speechOK() && !st.checklist ? html`<button class="ne-ib" data-voice title="Đọc thay gõ" aria-label="Đọc thay gõ">${icon('mic')}</button>` : ''}
@@ -441,7 +449,7 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
       const extra = box.querySelector('.ne-new')?.value.trim();
       if (extra) { items.push({ done: false, text: extra }); box.querySelector('.ne-new').value = ''; }
       st.noi_dung = toChecklistText(items);
-    } else {
+    } else if (box.querySelector('.ne-body')) {
       st.noi_dung = box.querySelector('.ne-body').value;
     }
     st.tom_tat = box.querySelector('.ne-sum')?.value ?? st.tom_tat;
@@ -467,11 +475,16 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
     });
     box.querySelector('[data-pin]').onclick = () => { collect(); st.ghim = !st.ghim; render(); };
     box.querySelectorAll('[data-loai]').forEach((b) => b.onclick = () => { collect(); st.loai = b.dataset.loai; render(); });
-    box.querySelectorAll('[data-wrap]').forEach((b) => b.onclick = () => {
-      const ta = box.querySelector('.ne-body'); const w = b.dataset.wrap; const a = ta.selectionStart, z = ta.selectionEnd;
-      if (a === z) { toast('Chọn (bôi đen) đoạn chữ trước'); return; }
-      ta.value = ta.value.slice(0, a) + w + ta.value.slice(a, z) + w + ta.value.slice(z); collect(); render();
-    });
+    // Định dạng: giữ con trỏ và bàn phím (không vẽ lại cả trình soạn).
+    const fmtBtn = (b, fn) => { b.onmousedown = (e) => e.preventDefault(); b.onclick = () => { const ta = box.querySelector('.ne-body'); if (!ta) return; ta.focus(); fn(ta); st.noi_dung = ta.value; ta.dispatchEvent(new Event('input')); }; };
+    box.querySelectorAll('[data-wrap]').forEach((b) => fmtBtn(b, (ta) => wrapSel(ta, b.dataset.wrap)));
+    box.querySelectorAll('[data-pre]').forEach((b) => fmtBtn(b, (ta) => prefixLines(ta, b.dataset.pre)));
+    box.querySelector('[data-sum]')?.addEventListener('click', () => { collect(); st.showSum = true; render(); setTimeout(() => box.querySelector('.ne-sum')?.focus(), 30); });
+    box.querySelectorAll('[data-edit]').forEach((el) => el.addEventListener('click', (e) => {
+      if (e.target.closest('a')) return; // bấm link thì mở link
+      collect(); st.editing = true; render();
+      setTimeout(() => { const ta = box.querySelector('.ne-body'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 30);
+    }));
     box.querySelector('[data-voice]')?.addEventListener('click', (e) => dictate(e.currentTarget, box.querySelector('.ne-body')));
     box.querySelector('[data-mode]').onclick = () => {
       collect();

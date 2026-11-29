@@ -25,6 +25,16 @@ import { understand, hrHits, BOOK, BOOK_IDS, tipOfDay } from './ask.js';
 const isOpen = (v) => v.trang_thai !== 'Xong';
 const byWhen = (f) => (a, b) => ((a[f] || '9999') < (b[f] || '9999') ? -1 : (a[f] || '9999') > (b[f] || '9999') ? 1 : 0);
 
+/** Số đếm cạnh mục trên thanh bên (máy tính): việc quá hạn, Inbox chưa xếp, văn bản cần làm trong 7 ngày. */
+export function navCounts() {
+  const t = today(), in7 = addDays(t, 7);
+  return {
+    viec: store.all('viec').filter((v) => isOpen(v) && v.han && dayOf(v.han) < t).length,
+    'ghi-chu': store.all('ghi_chu').filter(isInboxNote).length,
+    'van-ban': store.all('van_ban').filter((d) => d.trang_thai !== 'Xong' && d.vai_tro !== 'Xem để biết' && d.han_xu_ly && dayOf(d.han_xu_ly) <= in7).length
+  };
+}
+
 // ---------------- Hôm nay ----------------
 let todayTab = localStorage.getItem('bnth.todayTab') || 'tat_ca';   // tat_ca | ca_nhan | doffice
 let statFilter = '';                                                  // '' | quahan | homnay | daxong
@@ -83,22 +93,32 @@ export function todayView() {
       ${section('Văn bản sắp hạn (7 ngày)', docs.map(docRow), { limit: 5 })}
       ${personal && inbox.length ? section('Inbox chưa xếp', inbox.slice(0, 5).map((r) => genericRow('ghi_chu', r)), { more: html`<a class="more-link" href="#/ghi-chu" data-open-inbox>Xem tất cả →</a>` }) : ''}`;
 
-  return html`
-    ${topCard(t)}
-    ${todayReadCard()}
-    <div class="seg today-tabs">${[['tat_ca', 'Tất cả'], ['ca_nhan', 'Cá nhân'], ['doffice', 'D-Office']].map(([k, l]) => html`<button class="${todayTab === k ? 'on' : ''}" data-today-tab="${k}">${l}</button>`)}</div>
-    <div class="stat-row stat-bar">
+  // Điện thoại: một cột theo thứ tự "o" (order). Máy tính rộng: cột chính (công việc) + cột phải (cá nhân).
+  const o = (n, x) => (x && (x.__raw ?? x) ? html`<div class="tw" style="order:${n}">${x}</div>` : '');
+  const tabs = html`<div class="seg today-tabs">${[['tat_ca', 'Tất cả'], ['ca_nhan', 'Cá nhân'], ['doffice', 'D-Office']].map(([k, l]) => html`<button class="${todayTab === k ? 'on' : ''}" data-today-tab="${k}">${l}</button>`)}</div>`;
+  const stats = html`<div class="stat-row stat-bar">
       ${stat('quahan', overdue.length, 'quá hạn', overdue.length ? 'stat-red' : '')}
       ${stat('homnay', todayCount, 'hôm nay')}
       ${stat('daxong', doneToday.length, 'đã xong', 'stat-green')}
-    </div>
-    ${!statFilter ? healthCard() : ''}
-    ${statFilter ? html`<p class="hint filter-hint">Đang lọc. Chạm lại ô số để xem đầy đủ.</p>` : ''}
-    ${!statFilter ? askTipCard() : ''}
-    ${personal && !statFilter ? html`${focusCard()}${upcomingTripCard()}${habitStrip()}` : ''}
-    <div class="grid today-grid">${body}</div>
-    ${!statFilter ? weeklyCta() : ''}
-    ${personal && !statFilter ? html`${closeDayCard()}` : ''}`;
+    </div>${statFilter ? html`<p class="hint filter-hint">Đang lọc. Chạm lại ô số để xem đầy đủ.</p>` : ''}`;
+  const off = !(personal && !statFilter);
+  return html`
+    ${topCard(t)}
+    <div class="today ${off ? 'no-rail' : ''}">
+      <div class="today-main">
+        ${o(2, tabs)}${o(3, stats)}
+        ${!statFilter ? o(4, healthCard()) : ''}
+        ${!off ? o(6, focusCard()) : ''}
+        <div class="tw" style="order:9"><div class="grid today-grid">${body}</div></div>
+        ${!statFilter ? o(10, weeklyCta()) : ''}
+        ${!off ? o(11, closeDayCard()) : ''}
+      </div>
+      <aside class="today-rail" aria-label="Cá nhân">
+        ${o(1, todayReadCard())}
+        ${!statFilter ? o(5, askTipCard()) : ''}
+        ${!off ? html`${o(7, upcomingTripCard())}${o(8, habitStrip())}` : ''}
+      </aside>
+    </div>`;
 }
 
 /** Ưu tiên hôm nay: 3 việc chọn từ tối qua + buổi học/tập + câu cần ôn — gom một chỗ, gọn. */
@@ -252,7 +272,7 @@ function docItem(d) {
   const sug = !area && d.trang_thai !== 'Xong' ? suggestArea(d) : null;
   const task = store.all('viec').find((v) => (v.van_ban_ids || []).includes(d.id));
   const proj = task?.du_an_id && store.get('du_an', task.du_an_id);
-  return html`${docRow(d)}<li class="doc-para">${area ? html`<span class="tag">${area.bieu_tuong || '🗂'} ${area.ten}</span>` : sug ? html`<button class="chip sug" data-doc-area="${d.id}|${sug.id}">Gợi ý: ${sug.bieu_tuong || ''} ${sug.ten} ✓</button>` : html`<button class="chip" data-open="van_ban/${d.id}">＋ Chọn lĩnh vực</button>`}${proj ? html`<span class="tag">📁 ${proj.ten}</span>` : task ? html`<span class="tag">${task.trang_thai === 'Xong' ? '✓ việc xong' : '⏳ ' + task.trang_thai}</span>` : ''}</li>`;
+  return html`${docRow(d)}<li class="doc-para">${area ? html`<span class="tag">${area.bieu_tuong || '🗂'} ${area.ten}</span>` : sug ? html`<button class="chip sug" data-doc-area="${d.id}|${sug.id}">Gợi ý: ${sug.bieu_tuong || ''} ${sug.ten} ✓</button>` : html`<button class="chip" data-open="van_ban/${d.id}">＋ Chọn lĩnh vực</button>`}${proj ? html`<span class="tag">📁 ${proj.ten}</span>` : task ? html`<span class="tag">${task.trang_thai === 'Xong' ? '✓ Việc đã xong' : 'Việc: ' + task.trang_thai.toLowerCase()}</span>` : ''}</li>`;
 }
 export function docsView() {
   const f = ['open', 'track', 'info', 'done'].includes(docFilter) ? docFilter : 'open';

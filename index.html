@@ -30,20 +30,22 @@
   <a class="skip" href="#main">Bỏ qua tới nội dung</a>
   <header class="topbar">
     <a class="brand" href="#/hom-nay"><img class="brand-logo" src="icons/icon.svg" alt="Bộ não thứ hai — Hôm nay" width="30" height="30"><span class="brand-name demo-tag" hidden></span></a>
+    <a class="top-find" href="#/tim"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span>Tìm hoặc hỏi…</span><kbd>/</kbd></a>
     <button id="sync-status" class="sync-status" type="button" aria-live="polite"></button>
     <button class="icon-btn top-ai" data-ask-open aria-label="Hỏi Claude" title="Hỏi Claude"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg></button>
+    <button class="btn btn-primary top-add" type="button" data-top-add>＋ Nhập nhanh<kbd>N</kbd></button>
     <a class="icon-btn top-search" href="#/tim" aria-label="Tìm kiếm"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></a>
   </header>
 
   <nav class="nav" aria-label="Điều hướng chính">
     <a href="#/hom-nay" data-route="hom-nay"><span><svg class="ic" aria-hidden="true"><use href="#i-today"/></svg></span><b>Hôm nay</b></a>
-    <a href="#/ghi-chu" data-route="ghi-chu"><span><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg></span><b>Ghi chú</b></a>
-    <a href="#/viec" data-route="viec"><span><svg class="ic" aria-hidden="true"><use href="#i-task"/></svg></span><b>Việc</b></a>
-    <a href="#/van-ban" data-route="van-ban"><span><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg></span><b>Văn bản</b></a>
-    <a href="#/para" data-route="para" class="nav-desk"><span><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></span><b>PARA</b></a>
+    <a href="#/ghi-chu" data-route="ghi-chu"><span><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg></span><b>Ghi chú</b><i class="nav-n" data-nav-n="ghi-chu" hidden></i></a>
+    <a href="#/viec" data-route="viec"><span><svg class="ic" aria-hidden="true"><use href="#i-task"/></svg></span><b>Việc</b><i class="nav-n red" data-nav-n="viec" hidden></i></a>
+    <a href="#/van-ban" data-route="van-ban"><span><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg></span><b>Văn bản</b><i class="nav-n" data-nav-n="van-ban" hidden></i></a>
+    <a href="#/para" data-route="para" class="nav-desk nav-gap"><span><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></span><b>PARA</b></a>
     <a href="#/tu-sach" data-route="tu-sach" class="nav-desk"><span><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg></span><b>Tủ sách</b></a>
     <a href="#/lich" data-route="lich" class="nav-desk"><span><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg></span><b>Lịch</b></a>
-    <a href="#/nhat-ky" data-route="nhat-ky" class="nav-desk"><span><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></span><b>Nhật ký</b></a>
+    <a href="#/nhat-ky" data-route="nhat-ky" class="nav-desk"><span><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></span><b>Nhìn lại</b></a>
     <a href="#/ren-luyen" data-route="ren-luyen" class="nav-desk"><span><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg></span><b>Rèn luyện</b></a>
     <a href="#/tim" data-route="tim" class="nav-search"><span><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span><b>Tìm</b></a>
     <a href="#/them" data-route="them"><span><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></span><b>Thêm</b></a>

@@ -159,7 +159,7 @@ export function docRow(d) {
     if (rows.length) {
       const sent = rows.filter((r) => r.da_gui).length;
       const pct = Math.round((100 * sent) / rows.length);
-      prog = html`<div class="progress" title="${sent}/${rows.length} đơn vị đã gửi"><span style="width:${pct}%"></span><em>${sent}/${rows.length}</em></div>`;
+      prog = html`<div class="unit-prog" title="${sent}/${rows.length} đơn vị đã gửi"><div class="progress"><span style="width:${pct}%"></span></div><small>${sent}/${rows.length} đơn vị đã gửi</small></div>`;
     }
   }
   return html`<li class="row doc ${done ? 'is-done' : ''}" data-open="van_ban/${d.id}">

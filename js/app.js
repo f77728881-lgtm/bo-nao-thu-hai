@@ -105,6 +105,8 @@ function render() {
     if (inp) { inp.focus(); if (keepFocus) inp.setSelectionRange(caret, caret); }
   }
   renderStatus();
+  const nc = V.navCounts();
+  document.querySelectorAll('[data-nav-n]').forEach((el) => { const n = nc[el.dataset.navN] || 0; el.hidden = !n; el.textContent = n > 99 ? '99+' : n; });
 }
 
 function renderLogin() {
@@ -139,7 +141,7 @@ document.addEventListener('click', async (e) => {
     if (tip.matches('[data-ask-tip-off]')) { localStorage.setItem('bnth.askTip', today()); tip.closest('.ask-tip')?.remove(); return; }
     searchQ = tip.dataset.askGo; location.hash = '#/tim'; return;
   }
-  const t = e.target.closest('[data-cal-layer],[data-doc-area],[data-rm-goto],[data-ask-open],[data-market],[data-rc],[data-read-start],[data-read-pages],[data-weather],[data-habit-new],[data-chain],[data-weekly],[data-habit-mini],[data-today-tab],[data-stat],[data-weather-loc],[data-flash],[data-review],[data-habit-toggle],[data-session],[data-trip],[data-lunar],[data-toggle-task],[data-open],[data-new],[data-task-mode],[data-doc-filter],[data-cal-day],[data-cal-nav],[data-cal-today],#sync-status,#fab');
+  const t = e.target.closest('[data-top-add],[data-cal-layer],[data-doc-area],[data-rm-goto],[data-ask-open],[data-market],[data-rc],[data-read-start],[data-read-pages],[data-weather],[data-habit-new],[data-chain],[data-weekly],[data-habit-mini],[data-today-tab],[data-stat],[data-weather-loc],[data-flash],[data-review],[data-habit-toggle],[data-session],[data-trip],[data-lunar],[data-toggle-task],[data-open],[data-new],[data-task-mode],[data-doc-filter],[data-cal-day],[data-cal-nav],[data-cal-today],#sync-status,#fab');
   if (!t) return;
   if (t.closest('.sheet') && !t.matches('[data-toggle-task]')) return; // trong biểu mẫu tự xử lý
   if (t.matches('[data-toggle-task]')) {
@@ -162,6 +164,7 @@ document.addEventListener('click', async (e) => {
     toast(`Đã xếp vào ${a?.ten || 'lĩnh vực'}`, { kind: 'ok', actionLabel: 'Hoàn tác', onAction: () => store.update('van_ban', id, { linh_vuc_id: '' }) });
     return;
   }
+  if (t.matches('[data-top-add]')) { openQuickAdd(); return; }
   if (t.matches('[data-ask-open]')) { openAsk(parseHash()[0], t.dataset.askQ || (parseHash()[0] === 'tim' ? searchQ || '' : '')); return; }
   if (t.matches('[data-market]')) { openMarket(); return; }
   if (t.matches('[data-rc]')) { e.stopPropagation(); readCardAction(t.dataset.rc); return; }

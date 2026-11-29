@@ -143,6 +143,8 @@ const WD = { 'thu 2': 1, 'thu hai': 1, 'thu 3': 2, 'thu ba': 2, 'thu 4': 3, 'thu
 const dayAdd = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const dow = (ymd) => new Date(ymd + 'T00:00:00Z').getUTCDay();
 const day = (s) => String(s || '').slice(0, 10);
+/** Mốc ISO giờ quốc tế (…Z) → ngày giờ Việt Nam; chuỗi ngày thường giữ nguyên. */
+const vnDay = (s) => (/T.*(Z|[+-]\d\d:\d\d)$/.test(String(s || '')) ? new Date(Date.parse(s) + 7 * 3600e3).toISOString().slice(0, 10) : day(s));
 const open = (v) => v.trang_thai !== 'Xong' && !v.archived;
 
 /** Khoảng ngày trong câu: hôm nay, mai, mốt, tuần này/sau, tháng này, thứ N. Trả {tu, den, nhan} hoặc null. */
@@ -195,7 +197,7 @@ function lifeAnswer(fq, ctx) {
     if (/qua han|tre han|tre\b/.test(fq)) return L('viec', 'Việc quá hạn', vs.filter((v) => v.han && day(v.han) < now), { mau: 'viec_qua_han' });
     if (/da xong|hoan thanh|lam duoc/.test(fq)) {
       const r = R || { tu: dayAdd(now, -6), den: now, nhan: '7 ngày qua' };
-      return L('viec', 'Việc đã xong ' + r.nhan, all('viec').filter((v) => v.trang_thai === 'Xong' && inRange(day(v.hoan_thanh_luc || v.updated_at), r)), { mau: 'viec_xong' });
+      return L('viec', 'Việc đã xong ' + r.nhan, all('viec').filter((v) => v.trang_thai === 'Xong' && inRange(vnDay(v.hoan_thanh_luc || v.updated_at), r)), { mau: 'viec_xong' });
     }
     if (/dang cho|\bcho\b/.test(fq)) return L('viec', 'Việc đang chờ', vs.filter((v) => v.trang_thai === 'Chờ'), { mau: 'viec_cho' });
     if (/gap|quan trong|uu tien/.test(fq)) return L('viec', 'Việc gấp / quan trọng', vs.filter((v) => v.gap || v.quan_trong), { mau: 'viec_gap' });

@@ -25,6 +25,8 @@ const financeSub = () => { const s = financeSummary(today().slice(0, 7)); return
 import { understand, hrHits, BOOK, BOOK_IDS, tipOfDay } from './ask.js';
 
 const isOpen = (v) => v.trang_thai !== 'Xong';
+/** Thời điểm ISO (giờ quốc tế, có Z) → ngày theo giờ Việt Nam. */
+const vnDayOf = (iso) => new Date(new Date(iso).getTime() + 7 * 3600e3).toISOString().slice(0, 10);
 const byWhen = (f) => (a, b) => ((a[f] || '9999') < (b[f] || '9999') ? -1 : (a[f] || '9999') > (b[f] || '9999') ? 1 : 0);
 
 /** Số đếm cạnh mục trên thanh bên (máy tính): việc quá hạn, Inbox chưa xếp, văn bản cần làm trong 7 ngày. */
@@ -59,7 +61,7 @@ export function todayView() {
   const overdue = tasks.filter((v) => v.han && dayOf(v.han) < t).sort(byWhen('han'));
   const due = tasks.filter((v) => dayOf(v.han) === t).sort(byWhen('han'));
   const shown = new Set([...overdue, ...due].map((v) => v.id));
-  const doneToday = allTasks.filter((v) => v.trang_thai === 'Xong' && inTab(isDofTask(v)) && (v.hoan_thanh_luc || '').slice(0, 10) === new Date().toISOString().slice(0, 10));
+  const doneToday = allTasks.filter((v) => v.trang_thai === 'Xong' && inTab(isDofTask(v)) && v.hoan_thanh_luc && vnDayOf(v.hoan_thanh_luc) === t); // giờ Việt Nam, không phải giờ quốc tế
 
   // Lịch hôm nay: sự kiện trong app + lịch Google khác; bỏ lịch cấp trên.
   const events = store.all('su_kien').filter((e) => e.trang_thai !== 'Hủy').filter((e) => {

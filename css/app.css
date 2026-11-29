@@ -1508,3 +1508,4 @@ html[data-theme="dark"] .sheet[class*="nc-"] .lk-list { background: rgba(0, 0, 0
 .bt-src { font-size: .82rem; white-space: nowrap; text-decoration: none; background: var(--blue-bg); padding: 1px 6px; border-radius: 6px; }
 .bt-chua { font-size: .75rem; color: var(--yellow); background: var(--yellow-bg); padding: 0 6px; border-radius: 6px; white-space: nowrap; }
 .bt-h { margin: 18px 0 6px; font-size: 1rem; }
+.fail-row { padding: 10px 14px; } .fail-row small { display: block; color: var(--red); } .fail-acts { display: flex; gap: 8px; margin-top: 8px; }

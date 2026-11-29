@@ -128,12 +128,34 @@ function renderStatus() {
   let text, cls;
   if (s.syncing) { text = 'Đang đồng bộ…'; cls = 'busy'; }
   else if (!s.online) { text = s.outbox.length ? `Ngoại tuyến · ${s.outbox.length} thay đổi chờ gửi` : 'Ngoại tuyến'; cls = 'off'; }
+  else if ((s.failed || []).length) { text = `⚠️ ${s.failed.length} thay đổi chưa lưu`; cls = 'warn'; }
   else if (!Auth.valid()) { text = 'Cần đăng nhập lại'; cls = 'warn'; }
   else if (s.error && s.error.code !== 'CANH_BAO') { text = 'Lỗi đồng bộ'; cls = 'warn'; }
   else { text = isDemo() ? 'Bản demo' : (s.lastSync ? 'Đã đồng bộ' : ''); cls = 'ok'; }
   el.textContent = text;
   el.className = `sync-status ${cls}`;
   el.title = s.error ? s.error.message : '';
+}
+
+/** Thay đổi bị máy chủ từ chối: mở lại để sửa (nội dung đã gõ vẫn còn) hoặc bỏ. */
+function openFailed() {
+  const box = document.createElement('div');
+  const draw = () => {
+    const L = store.failedList();
+    if (!L.length) { closeSheet(); renderStatus(); return; }
+    box.innerHTML = `<p class="hint">Máy chủ không nhận các thay đổi này. Nội dung anh gõ vẫn còn: mở lại để sửa rồi lưu, hoặc bỏ.</p>
+      <ul class="ios-list">${L.map((f, i) => `<li class="fail-row"><div class="ios-t">${esc((TABLE_META[f.table]?.icon || '') + ' ' + (f.data.ten || f.data.tieu_de || f.data.so_hieu || f.data.noi_dung || '(không tên)').toString().slice(0, 80))}<small>${f.op === 'create' ? 'Thêm mới' : 'Sửa'} · ${esc(f.msg)}</small></div>
+        <div class="fail-acts"><button class="btn btn-primary" data-f-open="${i}">Mở lại để sửa</button><button class="btn btn-ghost" data-f-drop="${i}">Bỏ</button></div></li>`).join('')}</ul>`;
+    box.querySelectorAll('[data-f-open]').forEach((b) => (b.onclick = () => {
+      const f = store.failedList()[+b.dataset.fOpen];
+      store.dropFailed(+b.dataset.fOpen);
+      if (f.op === 'create' || !store.get(f.table, f.id)) openRecord(f.table, null, f.data);
+      else { store.update(f.table, f.id, f.data).catch(errorToast); openRecord(f.table, f.id); }
+    }));
+    box.querySelectorAll('[data-f-drop]').forEach((b) => (b.onclick = () => { store.dropFailed(+b.dataset.fDrop); draw(); }));
+  };
+  openSheet(box, { title: 'Thay đổi chưa lưu được' });
+  draw();
 }
 
 // ---------------- Sự kiện giao diện ----------------
@@ -202,6 +224,7 @@ document.addEventListener('click', async (e) => {
   if (t.matches('[data-cal-nav]')) { V.calNav(+t.dataset.calNav); render(); return; }
   if (t.matches('[data-cal-today]')) { V.calPick(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)); render(); return; }
   if (t.id === 'sync-status') {
+    if (store.failedList().length) { openFailed(); return; }
     if (!Auth.valid() && !isDemo()) { Auth.refresh(); return; }
     gcal.refresh(); store.sync(); return;
   }

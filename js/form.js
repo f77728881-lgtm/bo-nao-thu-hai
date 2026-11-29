@@ -123,7 +123,7 @@ export function openRecord(table, id, defaults = {}) {
   const base = (!rec && CREATE[table]) || PRIMARY[table] || [];
   // Trường đã có giá trị (sửa, hoặc điền sẵn khi tạo) luôn hiện ra ngoài, theo thứ tự PRIMARY rồi lược đồ.
   const order = [...new Set([...base, ...(PRIMARY[table] || []), ...Object.keys(fields)])].filter(usable);
-  const primary = order.filter((k) => base.includes(k) || (hasVal(v[k]) && (rec || fields[k].def === undefined || v[k] !== fields[k].def)));
+  const primary = order.filter((k) => base.includes(k) || fields[k].required || (hasVal(v[k]) && (rec || fields[k].def === undefined || v[k] !== fields[k].def)));
   const rest = order.filter((k) => !primary.includes(k));
   const cell = (k) => {
     const h = fieldInput(table, k, fields[k], v[k]).__raw;
@@ -149,6 +149,8 @@ export function openRecord(table, id, defaults = {}) {
     </div>`.__raw;
 
   const title = rec ? `${TABLE_META[table].icon} ${store.titleOf(table, rec)}` : `Thêm ${TABLE_META[table].label.toLowerCase()}`;
+  // Trường bắt buộc: trình duyệt tự chặn nút Lưu và chỉ ra ô còn trống (không đóng biểu mẫu, không mất chữ).
+  Object.keys(fields).filter((k) => fields[k].required).forEach((k) => form.querySelectorAll(`input[name="${k}"]:not([type=checkbox]):not([type=radio]), select[name="${k}"], textarea[name="${k}"]`).forEach((el) => { el.required = true; }));
   const sheet = openSheet(form, { title, onClose: () => { if (location.hash.split('/').length > 2) history.replaceState(null, '', location.hash.split('/').slice(0, 2).join('/') || '#/hom-nay'); } });
 
   form.addEventListener('submit', async (e) => {

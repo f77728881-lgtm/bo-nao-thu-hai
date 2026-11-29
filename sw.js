@@ -1,9 +1,9 @@
 // Service worker: lưu sẵn khung app để mở được khi mất mạng. Dữ liệu nằm ở IndexedDB, không ở đây.
 // Đổi VERSION mỗi lần cập nhật giao diện để máy tải bản mới.
-const VERSION = 'bnth-v2.26.1';
+const VERSION = 'bnth-v2.27.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
-  './js/app.js', './js/notes.js', './js/settings.js', './js/icons.js', './js/share.js', './js/prompts.js', './js/training.js', './js/review.js', './js/travel.js', './js/lunar.js', './js/api.js', './js/config.js', './js/form.js', './js/quickadd.js', './js/store.js', './js/ui.js', './js/util.js', './js/views.js', './js/reading.js', './js/photos.js', './js/para.js', './js/market.js', './js/claude.js', './js/tasks.js', './js/hr.js', './js/ask.js', './js/finance.js', './js/laplai.js', './js/diadanh.js', './js/health.js', './js/lock.js', './js/voice.js', './js/inbox.js', './js/links.js', './js/bantin.js',
+  './js/app.js', './js/notes.js', './js/settings.js', './js/icons.js', './js/share.js', './js/prompts.js', './js/training.js', './js/review.js', './js/travel.js', './js/lunar.js', './js/api.js', './js/config.js', './js/form.js', './js/quickadd.js', './js/store.js', './js/ui.js', './js/util.js', './js/views.js', './js/reading.js', './js/photos.js', './js/para.js', './js/market.js', './js/claude.js', './js/tasks.js', './js/hr.js', './js/ask.js', './js/finance.js', './js/laplai.js', './js/diadanh.js', './js/extcal.js', './js/flashcards.js', './js/habitwizard.js', './js/weather.js', './js/weekly.js', './js/health.js', './js/lock.js', './js/voice.js', './js/inbox.js', './js/links.js', './js/bantin.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];
 
@@ -31,7 +31,8 @@ self.addEventListener('fetch', (e) => {
     fetch(e.request).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
       return res;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html')))
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
+    // Chỉ khi mở trang mới trả index.html; tệp .js/.css thiếu thì báo lỗi đúng (không trả HTML làm hỏng module)
   );
 });
 

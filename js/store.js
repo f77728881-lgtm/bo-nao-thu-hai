@@ -9,6 +9,7 @@ const state = {
   tables: Object.fromEntries(TABLES.map((t) => [t, new Map()])),
   schema: null,
   since: '',
+  failed: [],          // thay đổi bị máy chủ từ chối: giữ lại để mở ra sửa, không mất chữ đã gõ
   outbox: [],          // [{ op: 'create'|'update'|'archive'|'restore'|'call', table, id, data, tmpId, action, payload }]
   lastSync: 0,
   syncing: false,
@@ -43,7 +44,7 @@ function persist() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     const tables = Object.fromEntries(TABLES.map((t) => [t, [...state.tables[t].values()]]));
-    idbSet('state', { tables, schema: state.schema, schemaAt: state.schemaAt, since: state.since, outbox: state.outbox, lastSync: state.lastSync });
+    idbSet('state', { tables, schema: state.schema, schemaAt: state.schemaAt, since: state.since, outbox: state.outbox, failed: state.failed, lastSync: state.lastSync });
   }, 300);
 }
 
@@ -70,7 +71,7 @@ export async function init() {
   const saved = isDemo() ? null : await idbGet('state');
   if (saved) {
     TABLES.forEach((t) => ((saved.tables || {})[t] || []).forEach((r) => state.tables[t].set(r.id, r)));
-    state.schema = saved.schema; state.schemaAt = saved.schemaAt || 0; state.since = saved.since || ''; state.outbox = saved.outbox || []; state.lastSync = saved.lastSync || 0;
+    state.schema = saved.schema; state.schemaAt = saved.schemaAt || 0; state.since = saved.since || ''; state.outbox = saved.outbox || []; state.failed = saved.failed || []; state.lastSync = saved.lastSync || 0;
   }
   window.addEventListener('online', () => { state.online = true; emit(); sync(); });
   window.addEventListener('offline', () => { state.online = false; emit(); });
@@ -162,7 +163,8 @@ async function send(op, optimistic) {
       state.outbox.push(op); persist(); emit();
       return null;
     }
-    // Máy chủ từ chối: bỏ thay đổi tạm, tải lại bản đúng.
+    // Máy chủ từ chối: bỏ thay đổi tạm, giữ nội dung vào danh sách "chưa lưu được", tải lại bản đúng.
+    keepFailed(op, e);
     if (op.tmpId) state.tables[op.table].delete(op.tmpId);
     emit();
     sync();
@@ -197,6 +199,15 @@ function scheduleCalendarFlush() {
 }
 export const tmpMap = new Map();
 
+function keepFailed(op, e) {
+  if (op.op !== 'create' && op.op !== 'update') return;
+  state.failed.push({ op: op.op, table: op.table, id: op.id || '', data: op.data || {}, msg: String((e && e.message) || 'Máy chủ từ chối'), at: new Date().toISOString() });
+  state.failed = state.failed.slice(-30);
+  persist();
+}
+export const failedList = () => state.failed;
+export function dropFailed(i) { state.failed.splice(i, 1); persist(); emit(); }
+
 let flushing = null;
 async function flushOutbox() {
   if (flushing) return flushing;
@@ -208,6 +219,7 @@ async function flushOutbox() {
       } catch (e) {
         if (e.code === 'MAT_MANG' || e.code === 'CHUA_XAC_THUC') throw e;
         // Lệnh bị máy chủ từ chối (dữ liệu sai): bỏ lệnh, ghi lỗi để người dùng biết.
+        keepFailed(op, e);
         if (op.tmpId) state.tables[op.table].delete(op.tmpId);
         state.error = e;
       }

@@ -6,6 +6,7 @@ import { openSheet, toast, errorToast, onTyping } from './ui.js';
 import { icon } from './icons.js';
 import { stripHtml, addPhotos, openPhoto, onPhotos, thumbUrl } from './photos.js';
 import { askBox } from './claude.js';
+import { relatedHtml } from './links.js';
 import { PROMPT_LABEL, isPrompt, promptCardExtra, usePrompt, addStarterPrompts } from './prompts.js';
 
 export const MAIN_LABELS = [
@@ -402,6 +403,7 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
         : html`<textarea class="ne-body" placeholder="Ghi chú…" rows="10">${st.noi_dung}</textarea>`}
       <div class="ne-photos">${stripHtml(n ? store.get('ghi_chu', n.id) || n : null, { editable: true })}</div>
       ${st.place === INBOX && n ? html`${suggestProjects({ ...n, tieu_de: st.tieu_de, noi_dung: st.noi_dung }).map((d) => html`<button class="n-suggest" data-place-proj="${d.id}">Gợi ý: xếp vào 📁 ${d.ten}</button>`)}` : ''}
+      ${n ? relatedHtml('ghi_chu', { ...(store.get('ghi_chu', n.id) || n), du_an_id: st.du_an_id, linh_vuc_id: st.linh_vuc_id }) : ''}
       <details class="ne-more" ${!n || st.place === '@du_an' && !st.du_an_id || st.place === '@linh_vuc' && !st.linh_vuc_id ? 'open' : ''}>
         <summary>${icon('folder')} <b>${placeTxt}</b>${topics.length ? ` · ${topics.join(', ')}` : ''}<span class="spacer"></span><small>Lớp ${layer(st)} · sắp xếp ▾</small></summary>
         <div class="ne-row ne-para"><span class="ne-lab">Xếp vào</span>${PARA.map((l) => html`<button class="chip ${st.place === l.key ? 'on' : ''}" data-place="${l.key}">${icon(l.ic)} ${l.name}</button>`)}</div>

@@ -6,6 +6,7 @@ import { openSheet, label, TABLE_META, toast, errorToast, closeSheet } from './u
 import { askBox } from './claude.js';
 import { PRESETS, tenLap } from './laplai.js';
 import { THANH_PHO, TINH_CU } from './diadanh.js';
+import { relatedHtml } from './links.js';
 
 // Trường hiện trước, theo bảng (còn lại xếp sau, trong mục "Thêm").
 const PRIMARY = {
@@ -232,6 +233,9 @@ function wirePlaceTools(form) {
 }
 
 function extraFor(table, rec) {
+  return html`${extraFor0(table, rec)}${relatedHtml(table, rec)}`;
+}
+function extraFor0(table, rec) {
   if (table === 'van_ban') {
     const rows = store.all('theo_doi_dv').filter((r) => r.van_ban_id === rec.id);
     const tasks = store.all('viec').filter((v) => (v.van_ban_ids || []).includes(rec.id));
@@ -253,8 +257,7 @@ function extraFor(table, rec) {
   if (table === 'du_an') {
     const tasks = store.all('viec').filter((v) => v.du_an_id === rec.id);
     const done = tasks.filter((t) => t.trang_thai === 'Xong').length;
-    return html`<section class="sub"><h4>Việc của dự án <span class="count">${done}/${tasks.length}</span> <button type="button" class="link" data-new-task>+ Thêm việc</button></h4>
-      <ul class="mini">${tasks.map((t) => html`<li data-open="viec/${t.id}">${t.trang_thai === 'Xong' ? '✅' : '◻️'} ${t.ten}</li>`)}</ul></section>`;
+    return html`<section class="sub"><h4>Việc của dự án <span class="count">${done}/${tasks.length} xong</span> <button type="button" class="link" data-new-task>+ Thêm việc</button></h4></section>`;
   }
   if (table === 'dia_diem') return placeTools(rec);
   if (table === 'su_kien') {
@@ -293,7 +296,7 @@ function wireExtra(form, table, rec) {
       }
     } catch (err) { errorToast(err); }
   }));
-  form.querySelectorAll('[data-open]').forEach((el) => el.addEventListener('click', () => { const [t, id] = el.dataset.open.split('/'); openRecord(t, id); }));
+  form.querySelectorAll('[data-open]:not(.lk)').forEach((el) => el.addEventListener('click', () => { const [t, id] = el.dataset.open.split('/'); openRecord(t, id); }));
   form.querySelector('[data-new-task]')?.addEventListener('click', () => {
     openRecord('viec', null, table === 'van_ban' ? { van_ban_ids: [rec.id], ten: '', linh_vuc_id: rec.linh_vuc_id } : { du_an_id: rec.id, linh_vuc_id: rec.linh_vuc_id });
   });

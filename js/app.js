@@ -1,6 +1,7 @@
 // Khung app: điều hướng, thanh tab, nhập nhanh, đồng bộ định kỳ.
 import { isLocked, lockView, bindLock } from './lock.js';
 import { micButton } from './voice.js';
+import { ibAction } from './inbox.js';
 import { CONFIG } from './config.js';
 import { Auth, isDemo } from './api.js';
 import * as store from './store.js';
@@ -143,7 +144,7 @@ document.addEventListener('click', async (e) => {
   }
   const t = e.target.closest('[data-top-add],[data-cal-layer],[data-doc-area],[data-rm-goto],[data-ask-open],[data-market],[data-rc],[data-read-start],[data-read-pages],[data-weather],[data-habit-new],[data-chain],[data-weekly],[data-habit-mini],[data-today-tab],[data-stat],[data-weather-loc],[data-flash],[data-review],[data-habit-toggle],[data-session],[data-trip],[data-lunar],[data-toggle-task],[data-open],[data-new],[data-task-mode],[data-doc-filter],[data-cal-day],[data-cal-nav],[data-cal-today],#sync-status,#fab');
   if (!t) return;
-  if (t.closest('.sheet') && !t.matches('[data-toggle-task]')) return; // trong biểu mẫu tự xử lý
+  if (t.closest('.sheet') && !t.matches('[data-toggle-task], .lk')) return; // trong biểu mẫu tự xử lý (trừ liên kết “Liên quan”)
   if (t.matches('[data-toggle-task]')) {
     e.stopPropagation();
     const v = store.get('viec', t.dataset.toggleTask);
@@ -188,11 +189,7 @@ document.addEventListener('click', async (e) => {
     openSheet(V.lunarDetail(d).__raw, { title: `🌙 Âm lịch ${d.split('-').reverse().join('/')}` });
     return;
   }
-  if (t.matches('[data-open]')) {
-    const [table, id] = t.dataset.open.split('/');
-    if (table === 'ghi_chu') openNote(id); else if (table === 'sach') openBook(id); else if (table === 'chuyen_di') openTrip(id); else if (table === 'lo_trinh') openProgram(id); else if (table === 'buoi_hoc') openSession(id); else openRecord(table, id);
-    return;
-  }
+  if (t.matches('[data-open]')) { openTarget(t.dataset.open, !!t.closest('.sheet')); return; }
   if (t.matches('[data-today-tab]')) { V.setTodayTab(t.dataset.todayTab); render(); return; }
   if (t.matches('[data-stat]')) { V.setStatFilter(t.dataset.stat); render(); return; }
   if (t.matches('[data-weather-loc]')) { if (/hiện tại/.test(t.textContent)) weather.useCurrentPosition(); else weather.useDefault(); closeSheet(); toast('Đang cập nhật thời tiết…'); return; }
@@ -306,10 +303,27 @@ function reshape(p, type, raw) {
   return { ...p, type, data };
 }
 
-// ---------------- Vuốt trên điện thoại: vuốt phải = xong/bỏ xong, vuốt trái = mở ----------------
+// ---------------- Mở theo luồng: ghi chú → dự án → việc …, có nút "‹ Quay lại" ----------------
+let curOpen = null, backStack = [];
+function openTarget(target, fromSheet, isBack = false) {
+  const [table, id] = target.split('/');
+  if (!isBack) { if (fromSheet && curOpen && curOpen !== target) backStack.push(curOpen); else if (!fromSheet) backStack = []; }
+  curOpen = target;
+  if (table === 'ghi_chu') openNote(id); else if (table === 'sach') openBook(id); else if (table === 'chuyen_di') openTrip(id); else if (table === 'lo_trinh') openProgram(id); else if (table === 'buoi_hoc') openSession(id); else openRecord(table, id);
+  const head = [...document.querySelectorAll('.sheet-wrap:not(.closing) .sheet-head')].pop();
+  if (head && backStack.length && !head.querySelector('[data-back]')) {
+    const b = document.createElement('button');
+    b.className = 'sheet-back'; b.type = 'button'; b.dataset.back = '1'; b.textContent = '‹ Quay lại';
+    b.onclick = () => { const prev = backStack.pop(); if (prev) openTarget(prev, true, true); };
+    head.prepend(b);
+  }
+}
+document.addEventListener('bnth-open', (e) => openTarget(e.detail, false));
+
+// ---------------- Vuốt trên điện thoại: việc (phải = xong, trái = mở); Inbox (phải = chọn chỗ xếp, trái = lưu trữ) ----------------
 let swipe = null;
 main.addEventListener('touchstart', (e) => {
-  const row = e.target.closest('.row.task');
+  const row = e.target.closest('.row.task, .row.ib');
   if (!row || e.touches.length > 1) return;
   swipe = { row, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, locked: null };
 }, { passive: true });
@@ -330,6 +344,7 @@ main.addEventListener('touchend', () => {
   row.style.transform = '';
   row.classList.remove('swipe-done', 'swipe-open');
   if (locked !== 'x') return;
+  if (row.dataset.ib) { if (dx > 70) ibAction('noi', row.dataset.ib); else if (dx < -70) ibAction('#3_Archive', row.dataset.ib); return; }
   const id = row.dataset.open?.split('/')[1];
   if (dx > 70) row.querySelector('[data-toggle-task]')?.click();
   else if (dx < -70 && id) openRecord('viec', id);

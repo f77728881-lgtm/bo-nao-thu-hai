@@ -1457,3 +1457,26 @@ kbd { font: 600 .7rem/1 -apple-system, BlinkMacSystemFont, sans-serif; padding: 
 }
 .doc-para { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .doc-para .tag { display: inline-flex; align-items: center; min-height: 28px; padding-top: 0; padding-bottom: 0; }
+
+/* Inbox cần xếp (đầu Hôm nay) */
+.inbox-now { border: 1.5px solid color-mix(in srgb, #ff9500 55%, transparent); }
+.inbox-now .card-title .count { background: #ff9500; color: #fff; }
+.row.ib { display: block; }
+.ib-t { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; text-align: left; color: var(--text); cursor: pointer; }
+.ib-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ib-acts .chip { font-size: .8125rem; }
+.ib-arch { color: var(--muted); }
+.row.ib.swipe-done { background: color-mix(in srgb, var(--primary) 14%, var(--surface)); }
+.row.ib.swipe-open { background: var(--gray-bg); }
+
+/* Liên quan: đi theo luồng */
+.related .lk-h { margin: 10px 0 4px; font-size: .78rem; font-weight: 600; color: var(--muted); }
+.lk-list { list-style: none; margin: 0; padding: 0; border-radius: 12px; background: var(--surface-2); overflow: hidden; }
+.lk-list li + li { border-top: .5px solid var(--line); }
+.lk { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 0; background: none; font: inherit; text-align: left; color: var(--text); cursor: pointer; }
+.lk:hover { background: color-mix(in srgb, var(--surface-2) 70%, var(--line)); }
+.lk-ic { width: 22px; text-align: center; flex: none; }
+.lk-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lk-t small { color: var(--muted); font-size: .78rem; }
+.lk-t small .due.over { color: var(--red); } .lk-t small .due.today { color: var(--yellow); }
+.sheet-back { border: 0; background: none; color: var(--primary); font: inherit; font-weight: 500; padding: 4px 8px 4px 0; cursor: pointer; margin-right: 6px; }

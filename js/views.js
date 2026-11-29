@@ -11,6 +11,7 @@ import { habitStrip, sessionRows } from './training.js';
 import { todayPriorities, closeDayCard } from './review.js';
 import { isInboxNote, inboxCount } from './notes.js';
 import { healthCard } from './health.js';
+import { inboxCard } from './inbox.js';
 import { isLocked } from './lock.js';
 import { micButton } from './voice.js';
 import * as gcal from './extcal.js';
@@ -73,7 +74,6 @@ export function todayView() {
   const otherRows = items.filter((x) => !x.mine).map((x) => x.row);
 
   const docs = store.all('van_ban').filter((d) => todayTab !== 'ca_nhan' && d.trang_thai !== 'Xong' && d.vai_tro !== 'Xem để biết' && d.han_xu_ly && dayOf(d.han_xu_ly) <= in7).sort(byWhen('han_xu_ly'));
-  const inbox = store.all('ghi_chu').filter(isInboxNote).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   const personal = todayTab !== 'doffice';
 
   const p = vnNow();
@@ -90,8 +90,7 @@ export function todayView() {
   else body = html`
       ${section('Quá hạn', overdue.map((v) => taskRow(v)), { limit: 5 })}
       ${agendaSection}
-      ${section('Văn bản sắp hạn (7 ngày)', docs.map(docRow), { limit: 5 })}
-      ${personal && inbox.length ? section('Inbox chưa xếp', inbox.slice(0, 5).map((r) => genericRow('ghi_chu', r)), { more: html`<a class="more-link" href="#/ghi-chu" data-open-inbox>Xem tất cả →</a>` }) : ''}`;
+      ${section('Văn bản sắp hạn (7 ngày)', docs.map(docRow), { limit: 5 })}`;
 
   // Điện thoại: một cột theo thứ tự "o" (order). Máy tính rộng: cột chính (công việc) + cột phải (cá nhân).
   const o = (n, x) => (x && (x.__raw ?? x) ? html`<div class="tw" style="order:${n}">${x}</div>` : '');
@@ -106,6 +105,7 @@ export function todayView() {
     ${topCard(t)}
     <div class="today ${off ? 'no-rail' : ''}">
       <div class="today-main">
+        ${o(0, inboxCard())}
         ${o(2, tabs)}${o(3, stats)}
         ${!statFilter ? o(4, healthCard()) : ''}
         ${!off ? o(6, focusCard()) : ''}

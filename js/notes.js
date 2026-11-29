@@ -6,7 +6,7 @@ import { openSheet, toast, errorToast, onTyping } from './ui.js';
 import { icon } from './icons.js';
 import { stripHtml, addPhotos, openPhoto, onPhotos, thumbUrl } from './photos.js';
 import { askBox } from './claude.js';
-import { mdNote, mdInline, wrapSel, prefixLines } from './md.js';
+import { mdNote, mdInline, wrapSel, prefixLines, htmlToMd, richCmd, fixCheck } from './md.js';
 import { relatedHtml } from './links.js';
 import { PROMPT_LABEL, isPrompt, promptCardExtra, usePrompt, addStarterPrompts } from './prompts.js';
 
@@ -405,7 +405,7 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
         ? html`<ul class="ne-items">${items.map((it, i) => html`<li class="${it.done ? 'done' : ''}"><input type="checkbox" data-i="${i}" ${it.done ? raw('checked') : ''} aria-label="Xong"><input class="ne-item" data-i="${i}" value="${it.text}" placeholder="Mục"><button class="icon-btn sm" data-del="${i}" aria-label="Xóa mục">✕</button></li>`)}
             <li class="ne-add"><span>＋</span><input class="ne-new" placeholder="Thêm mục" enterkeyhint="next"></li></ul>`
         : st.editing
-          ? html`${st.showSum || st.tom_tat ? html`<div class="ne-sumtop"><label>Tóm tắt (lớp 4) · 1–3 dòng bằng lời của anh</label><textarea class="ne-sum" rows="2" placeholder="Ý chính của ghi chú này là…">${st.tom_tat}</textarea></div>` : ''}<textarea class="ne-body" placeholder="Ghi chú…" rows="10">${st.noi_dung}</textarea>`
+          ? html`${st.showSum || st.tom_tat ? html`<div class="ne-sumtop"><label>Tóm tắt (lớp 4) · 1–3 dòng bằng lời của anh</label><textarea class="ne-sum" rows="2" placeholder="Ý chính của ghi chú này là…">${st.tom_tat}</textarea></div>` : ''}${st.nhan.includes(PROMPT_LABEL) ? html`<textarea class="ne-body" placeholder="Ghi chú…" rows="10">${st.noi_dung}</textarea>` : html`<div class="ne-rich" contenteditable="true" spellcheck="true" data-ph="Ghi chú…" role="textbox" aria-multiline="true">${raw(mdNote(st.noi_dung))}</div>`}`
           : html`${st.tom_tat ? html`<div class="ne-sumcard"><span class="ne-sumlab">Tóm tắt</span>${raw(mdInline(st.tom_tat))}</div>` : ''}<div class="ne-view" data-edit title="Chạm để sửa">${raw(mdNote(st.noi_dung))}</div>`}
       <div class="ne-photos">${stripHtml(n ? store.get('ghi_chu', n.id) || n : null, { editable: true })}</div>
       ${st.place === INBOX && n ? html`${suggestProjects({ ...n, tieu_de: st.tieu_de, noi_dung: st.noi_dung }).map((d) => html`<button class="n-suggest" data-place-proj="${d.id}">Gợi ý: xếp vào 📁 ${d.ten}</button>`)}` : ''}
@@ -449,6 +449,8 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
       const extra = box.querySelector('.ne-new')?.value.trim();
       if (extra) { items.push({ done: false, text: extra }); box.querySelector('.ne-new').value = ''; }
       st.noi_dung = toChecklistText(items);
+    } else if (box.querySelector('.ne-rich')) {
+      st.noi_dung = htmlToMd(box.querySelector('.ne-rich'));
     } else if (box.querySelector('.ne-body')) {
       st.noi_dung = box.querySelector('.ne-body').value;
     }
@@ -476,16 +478,43 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
     box.querySelector('[data-pin]').onclick = () => { collect(); st.ghim = !st.ghim; render(); };
     box.querySelectorAll('[data-loai]').forEach((b) => b.onclick = () => { collect(); st.loai = b.dataset.loai; render(); });
     // Định dạng: giữ con trỏ và bàn phím (không vẽ lại cả trình soạn).
-    const fmtBtn = (b, fn) => { b.onmousedown = (e) => e.preventDefault(); b.onclick = () => { const ta = box.querySelector('.ne-body'); if (!ta) return; ta.focus(); fn(ta); st.noi_dung = ta.value; ta.dispatchEvent(new Event('input')); }; };
-    box.querySelectorAll('[data-wrap]').forEach((b) => fmtBtn(b, (ta) => wrapSel(ta, b.dataset.wrap)));
-    box.querySelectorAll('[data-pre]').forEach((b) => fmtBtn(b, (ta) => prefixLines(ta, b.dataset.pre)));
+    const RICH = { '**': 'bold', _: 'italic', '++': 'underline', '~~': 'strike', '==': 'mark', '# ': 'h', '- ': 'ul', '1. ': 'ol', '- [ ] ': 'check', '> ': 'quote' };
+    const fmtBtn = (b, key) => {
+      b.onmousedown = (e) => e.preventDefault(); // giữ chữ đang chọn và bàn phím
+      b.onclick = () => {
+        const rich = box.querySelector('.ne-rich');
+        if (rich) { richCmd(rich, RICH[key]); markActive(); return; }
+        const ta = box.querySelector('.ne-body'); if (!ta) return; // ghi chú mẫu lệnh: vẫn dùng ký hiệu
+        ta.focus(); if (b.dataset.wrap) wrapSel(ta, key); else prefixLines(ta, key); st.noi_dung = ta.value; ta.dispatchEvent(new Event('input'));
+      };
+    };
+    box.querySelectorAll('[data-wrap]').forEach((b) => fmtBtn(b, b.dataset.wrap));
+    box.querySelectorAll('[data-pre]').forEach((b) => fmtBtn(b, b.dataset.pre));
+    // Nút đang có hiệu lực ở vị trí con trỏ (B, I, U, S) sáng lên
+    const markActive = () => {
+      if (!box.querySelector('.ne-rich')) return;
+      [['**', 'bold'], ['_', 'italic'], ['++', 'underline'], ['~~', 'strikeThrough']].forEach(([w, c]) => { let on = false; try { on = document.queryCommandState(c); } catch { on = false; } box.querySelector(`[data-wrap="${w}"]`)?.classList.toggle('on', on); });
+    };
+    const rich = box.querySelector('.ne-rich');
+    if (rich) {
+      fixCheck(rich);
+      rich.addEventListener('keyup', markActive); rich.addEventListener('mouseup', markActive); rich.addEventListener('touchend', () => setTimeout(markActive, 50));
+      // Chạm ô tích: đánh dấu xong / chưa
+      rich.addEventListener('click', (e) => { const bx = e.target.closest('.md-box'); if (!bx) return; const li = bx.parentElement; li.classList.toggle('done'); bx.textContent = li.classList.contains('done') ? '✓' : ''; });
+      // Dán: chỉ lấy chữ thường (tránh mang định dạng lạ từ web/Word)
+      rich.addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text/plain'); if (t == null) return; e.preventDefault(); document.execCommand('insertText', false, t); });
+    }
     box.querySelector('[data-sum]')?.addEventListener('click', () => { collect(); st.showSum = true; render(); setTimeout(() => box.querySelector('.ne-sum')?.focus(), 30); });
     box.querySelectorAll('[data-edit]').forEach((el) => el.addEventListener('click', (e) => {
       if (e.target.closest('a')) return; // bấm link thì mở link
       collect(); st.editing = true; render();
-      setTimeout(() => { const ta = box.querySelector('.ne-body'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 30);
+      setTimeout(() => {
+        const r = box.querySelector('.ne-rich');
+        if (r) { r.focus(); const sel = window.getSelection(), rg = document.createRange(); rg.selectNodeContents(r); rg.collapse(false); sel.removeAllRanges(); sel.addRange(rg); return; }
+        const ta = box.querySelector('.ne-body'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+      }, 30);
     }));
-    box.querySelector('[data-voice]')?.addEventListener('click', (e) => dictate(e.currentTarget, box.querySelector('.ne-body')));
+    box.querySelector('[data-voice]')?.addEventListener('click', (e) => dictate(e.currentTarget, box.querySelector('.ne-rich') || box.querySelector('.ne-body')));
     box.querySelector('[data-mode]').onclick = () => {
       collect();
       if (st.checklist) { st.noi_dung = items.map((i) => i.text).join('\n'); st.checklist = false; }
@@ -605,7 +634,7 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
   }
 
   render();
-  setTimeout(() => (n ? null : (box.querySelector('.ne-new') || box.querySelector('.ne-body'))?.focus()), 80);
+  setTimeout(() => (n ? null : (box.querySelector('.ne-new') || box.querySelector('.ne-rich') || box.querySelector('.ne-body'))?.focus()), 80);
   return sheet;
 }
 
@@ -620,7 +649,11 @@ export function dictate(btn, ta) {
   btn.textContent = '⏺ Đang nghe… chạm để dừng'; btn.classList.add('on');
   rec.onresult = (e) => {
     let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) t += e.results[i][0].transcript;
-    if (t) { ta.value = (ta.value ? ta.value.replace(/\s*$/, ' ') : '') + t.trim(); ta.dispatchEvent(new Event('input')); }
+    if (!t) return;
+    if (ta.isContentEditable) { // ô soạn trực tiếp: thêm vào cuối
+      ta.focus(); const sel = window.getSelection(), rg = document.createRange(); rg.selectNodeContents(ta); rg.collapse(false); sel.removeAllRanges(); sel.addRange(rg);
+      document.execCommand('insertText', false, (ta.textContent.trim() ? ' ' : '') + t.trim());
+    } else { ta.value = (ta.value ? ta.value.replace(/\s*$/, ' ') : '') + t.trim(); ta.dispatchEvent(new Event('input')); }
   };
   rec.onerror = (e) => toast('Không nghe được: ' + (e.error || ''));
   rec.onend = () => { rec = null; btn.textContent = '🎤 Nói'; btn.classList.remove('on'); };

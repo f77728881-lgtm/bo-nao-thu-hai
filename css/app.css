@@ -1569,3 +1569,19 @@ body.dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; 
 .ne-fmt button { min-width: 30px; padding: 0 5px; }
 .rm-views { display: flex; gap: 8px; margin: 14px 0 4px; } .rm-view { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 8px; border-radius: 12px; background: var(--surface); color: var(--text); text-decoration: none; font-size: .875rem; font-weight: 500; }
 .rm-view .ic { width: 16px; height: 16px; color: var(--primary); }
+
+/* Ô soạn trực tiếp: giống chế độ đọc */
+.ne-rich { min-height: 180px; padding: 4px 0 12px; line-height: 1.6; font-size: 1rem; outline: none; overflow-wrap: anywhere; -webkit-user-modify: read-write; }
+.ne-rich:empty::before { content: attr(data-ph); color: var(--muted); }
+.ne-rich p, .ne-rich div { margin: 0; }
+.ne-rich h3 { font-size: 1.2rem; margin: 10px 0 4px; } .ne-rich h4 { font-size: 1.05rem; margin: 8px 0 4px; }
+.ne-rich ul, .ne-rich ol { margin: 4px 0 8px; padding-left: 22px; }
+.ne-rich ul.md-check { list-style: none; padding-left: 2px; }
+.ne-rich .md-check li { display: flex; gap: 8px; align-items: baseline; } .ne-rich .md-check li.done { color: var(--muted); text-decoration: line-through; }
+.ne-rich .md-box { cursor: pointer; user-select: none; }
+.ne-rich blockquote { margin: 6px 0; padding: 4px 12px; border-left: 3px solid var(--primary); color: var(--muted); }
+.ne-rich mark { background: color-mix(in srgb, #ffd54a 60%, transparent); color: inherit; padding: 0 2px; border-radius: 3px; }
+.ne-rich .md-gap { height: 10px; }
+.ne-fmt button.on { background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary); }
+.ic-sun { color: #ff9f0a; } .ic-rain { color: #0a84ff; } .ic-heart { color: #ff375f; } .ic-star { color: #ffb800; }
+.ic-m1 { color: #ff453a; } .ic-m2 { color: #ff9f0a; } .ic-m3 { color: var(--muted); } .ic-m4 { color: #30b0c7; } .ic-m5 { color: #30d158; }

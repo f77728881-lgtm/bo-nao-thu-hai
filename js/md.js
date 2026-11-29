@@ -25,7 +25,7 @@ export function mdNote(text) {
     let m;
     if ((m = /^\s*[-*•]\s+\[( |x|X)\]\s+(.*)$/.exec(line))) {
       if (list !== 'chk') { close(); out.push('<ul class="md-check">'); list = 'chk'; }
-      out.push(`<li class="${m[1] !== ' ' ? 'done' : ''}"><span class="md-box">${m[1] !== ' ' ? '✓' : ''}</span>${mdInline(m[2])}</li>`);
+      out.push(`<li class="${m[1] !== ' ' ? 'done' : ''}"><span class="md-box" contenteditable="false">${m[1] !== ' ' ? '✓' : ''}</span>${mdInline(m[2])}</li>`);
     } else if ((m = /^\s*[-*•]\s+(.*)$/.exec(line))) {
       if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; }
       out.push(`<li>${mdInline(m[1])}</li>`);
@@ -69,4 +69,107 @@ export function prefixLines(ta, p) {
   const next = lines.map((l, i) => (!l.trim() && lines.length > 1 ? l : has ? strip(l) : (p === '1. ' ? `${i + 1}. ` : p) + strip(l))).join('\n');
   ta.setRangeText(next, a, z, 'end');
   ta.setSelectionRange(a + next.length, a + next.length);
+}
+
+// ---------------- Soạn trực tiếp (WYSIWYG) ----------------
+/** HTML trong ô soạn → ký hiệu để lưu (ngược với mdNote). */
+export function htmlToMd(root) {
+  const inl = (node) => {
+    let s = '';
+    node.childNodes.forEach((c) => {
+      if (c.nodeType === 3) { s += c.nodeValue.replace(/ /g, ' '); return; }
+      if (c.nodeType !== 1) return;
+      const t = c.tagName, inner = () => inl(c);
+      if (c.classList?.contains('md-box')) return;
+      if (t === 'BR') s += '\n';
+      else if (t === 'B' || t === 'STRONG') s += wrapM('**', inner());
+      else if (t === 'I' || t === 'EM') s += wrapM('_', inner());
+      else if (t === 'U' || t === 'INS') s += wrapM('++', inner());
+      else if (t === 'S' || t === 'STRIKE' || t === 'DEL') s += wrapM('~~', inner());
+      else if (t === 'MARK') s += wrapM('==', inner());
+      else if (t === 'A') { const h = c.getAttribute('href') || ''; const x = inner(); s += /^https?:/.test(h) && x !== h ? `[${x}](${h})` : x; }
+      else if (t === 'SPAN') {
+        const st = c.getAttribute('style') || '';
+        let x = inner();
+        if (/font-weight:\s*(bold|[6-9]00)/.test(st)) x = wrapM('**', x);
+        if (/font-style:\s*italic/.test(st)) x = wrapM('_', x);
+        if (/text-decoration[^;]*underline/.test(st)) x = wrapM('++', x);
+        if (/text-decoration[^;]*line-through/.test(st)) x = wrapM('~~', x);
+        if (/background(-color)?:/.test(st)) x = wrapM('==', x);
+        s += x;
+      } else if (/^(DIV|P|H\d|BLOCKQUOTE|UL|OL|LI)$/.test(t)) s += '\n' + blocks(c).join('\n') + '\n';
+      else s += inner();
+    });
+    return s;
+  };
+  // Ký hiệu bọc phải sát chữ: "** đậm **" → " **đậm** "
+  const wrapM = (m, x) => { if (!x.trim()) return x; const a = x.match(/^\s*/)[0], z = x.match(/\s*$/)[0]; return a + m + x.trim() + m + z; };
+  const blocks = (node) => {
+    const out = [];
+    let buf = '';
+    const flush = () => { if (buf !== '') { buf.split('\n').forEach((l) => out.push(l)); buf = ''; } };
+    node.childNodes.forEach((c) => {
+      const t = c.nodeType === 1 ? c.tagName : '';
+      if (t === 'UL' || t === 'OL') {
+        flush();
+        const chk = c.classList.contains('md-check');
+        [...c.children].filter((li) => li.tagName === 'LI').forEach((li, i) => {
+          const txt = inl(li).replace(/\n+/g, ' ').trim();
+          out.push(chk ? `- [${li.classList.contains('done') ? 'x' : ' '}] ${txt}` : t === 'OL' ? `${i + 1}. ${txt}` : `- ${txt}`);
+        });
+      } else if (t === 'H3' || t === 'H1' || t === 'H2') { flush(); out.push('# ' + inl(c).trim()); }
+      else if (t === 'H4' || t === 'H5') { flush(); out.push('## ' + inl(c).trim()); }
+      else if (t === 'BLOCKQUOTE') { flush(); inl(c).split('\n').filter((l) => l.trim()).forEach((l) => out.push('> ' + l.trim())); }
+      else if (t === 'DIV' || t === 'P') {
+        flush();
+        if (c.classList.contains('md-gap')) { out.push(''); return; }
+        const inner = c.querySelector('ul,ol,h3,h4,blockquote,div,p') ? blocks(c) : inl(c).split('\n');
+        if (!inner.length || (inner.length === 1 && !inner[0].trim() && !c.querySelector('br'))) out.push('');
+        else inner.forEach((l) => out.push(l));
+      } else buf += c.nodeType === 3 ? c.nodeValue.replace(/ /g, ' ') : t === 'BR' ? '\n' : inl({ childNodes: [c] });
+    });
+    flush();
+    return out;
+  };
+  return blocks(root).join('\n').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Lệnh định dạng cho ô soạn trực tiếp. k: bold | italic | underline | strike | mark | h | ul | ol | check | quote */
+export function richCmd(el, k) {
+  el.focus();
+  const sel = window.getSelection();
+  const blockOf = (n) => { while (n && n !== el) { if (n.nodeType === 1 && /^(H3|H4|BLOCKQUOTE|LI|DIV|P)$/.test(n.tagName)) return n; n = n.parentNode; } return null; };
+  if (k === 'bold' || k === 'italic' || k === 'underline') { document.execCommand(k); return; }
+  if (k === 'strike') { document.execCommand('strikeThrough'); return; }
+  if (k === 'mark') {
+    const r = sel.rangeCount ? sel.getRangeAt(0) : null; if (!r) return;
+    let m = r.commonAncestorContainer; while (m && m !== el && m.tagName !== 'MARK') m = m.parentNode;
+    if (m && m.tagName === 'MARK') { m.replaceWith(...m.childNodes); return; } // bỏ tô sáng
+    if (r.collapsed) return;
+    const mk = document.createElement('mark');
+    mk.appendChild(r.extractContents()); r.insertNode(mk);
+    sel.removeAllRanges(); const nr = document.createRange(); nr.selectNodeContents(mk); sel.addRange(nr);
+    return;
+  }
+  const b = blockOf(sel.anchorNode);
+  if (k === 'h') { document.execCommand('formatBlock', false, b && b.tagName === 'H3' ? 'div' : 'h3'); return; }
+  if (k === 'quote') { document.execCommand('formatBlock', false, b && b.tagName === 'BLOCKQUOTE' ? 'div' : 'blockquote'); return; }
+  if (k === 'ul') { document.execCommand('insertUnorderedList'); fixCheck(el, false); return; }
+  if (k === 'ol') { document.execCommand('insertOrderedList'); return; }
+  if (k === 'check') {
+    let ul = sel.anchorNode; while (ul && ul !== el && ul.tagName !== 'UL') ul = ul.parentNode;
+    if (!ul || ul === el || ul.tagName !== 'UL') { document.execCommand('insertUnorderedList'); ul = sel.anchorNode; while (ul && ul !== el && ul.tagName !== 'UL') ul = ul.parentNode; }
+    if (ul && ul.tagName === 'UL') { const on = !ul.classList.contains('md-check'); ul.classList.toggle('md-check', on); fixCheck(el, true); }
+  }
+}
+/** Ô tích trong danh sách md-check: thêm hộp chạm được (không sửa chữ được). */
+export function fixCheck(el) {
+  el.querySelectorAll('ul').forEach((ul) => {
+    const chk = ul.classList.contains('md-check');
+    [...ul.children].forEach((li) => {
+      const box = li.querySelector(':scope > .md-box');
+      if (chk && !box) { const s = document.createElement('span'); s.className = 'md-box'; s.contentEditable = 'false'; s.textContent = li.classList.contains('done') ? '✓' : ''; li.prepend(s); }
+      if (!chk && box) box.remove();
+    });
+  });
 }

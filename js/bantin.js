@@ -9,7 +9,9 @@ const CHUA_KC = /\(?\s*Chưa kiểm chứng chéo\s*\)?/gi;
 /** Chữ → HTML an toàn: [nguồn](url) thành link mở tab mới; ý chưa kiểm chứng đánh dấu ⚠︎. */
 export function richText(s) {
   return String(s || '').split(/\n{2,}/).map((p) => {
-    let h = esc(p.trim());
+    const raw0 = p.trim();
+    if (/^\d{1,2}\.\s+\S/.test(raw0) && raw0.length < 90 && !raw0.includes('\n')) return `<h4 class="bt-h">${esc(raw0)}</h4>`;
+    let h = esc(raw0);
     h = h.replace(/\[([^\]]{1,200})\]\((https?:\/\/[^\s)]+)\)/g, (m, t, u) => `<a href="${u.replace(/"/g, '%22')}" target="_blank" rel="noopener noreferrer" class="bt-src">${t}</a>`);
     h = h.replace(CHUA_KC, '<span class="bt-chua" title="Nguồn chưa kiểm chứng chéo">⚠︎ chưa kiểm chứng</span>');
     h = h.replace(/\n/g, '<br>');
@@ -24,6 +26,8 @@ export const diemOf = (b) => (Array.isArray(b.diem_chinh) ? b.diem_chinh : Strin
 /** Toàn văn bỏ phần “1. 2. 3.” và lời chào cuối thư (đã hiện ở khung Điểm chính). */
 function thanBai(t) {
   const L = String(t || '').split('\n');
+  const h = L.findIndex((l) => /(điều cần nhớ|điểm chính|ý chính|tóm tắt nhanh)/i.test(l) && l.length < 80);
+  if (h > 0) return L.slice(0, h).join('\n');
   let i = L.length - 1, sawList = false;
   while (i >= 0) {
     const l = L[i].trim();

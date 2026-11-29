@@ -1480,3 +1480,12 @@ kbd { font: 600 .7rem/1 -apple-system, BlinkMacSystemFont, sans-serif; padding: 
 .lk-t small { color: var(--muted); font-size: .78rem; }
 .lk-t small .due.over { color: var(--red); } .lk-t small .due.today { color: var(--yellow); }
 .sheet-back { border: 0; background: none; color: var(--primary); font: inherit; font-weight: 500; padding: 4px 8px 4px 0; cursor: pointer; margin-right: 6px; }
+
+/* Ghi chú có màu: thanh trên, thanh công cụ, khối Liên quan theo màu ghi chú (không trắng/xám lệch tông) */
+.sheet[class*="nc-"] .ne-top, .sheet[class*="nc-"] .ne-bar { background: color-mix(in srgb, var(--nbg, var(--surface)) 90%, transparent); }
+.sheet[class*="nc-"] .ne-bar { border-top-color: rgba(0, 0, 0, .08); }
+.sheet[class*="nc-"] .lk-list { background: rgba(255, 255, 255, .45); }
+html[data-theme="dark"] .sheet[class*="nc-"] .lk-list { background: rgba(0, 0, 0, .18); }
+.sheet[class*="nc-"] .lk-list li + li { border-top-color: rgba(0, 0, 0, .08); }
+.sheet[class*="nc-"] .related { border-top-color: rgba(0, 0, 0, .1); }
+.sheet.nc-trang .lk-list { background: var(--surface-2); }

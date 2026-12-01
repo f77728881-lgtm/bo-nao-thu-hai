@@ -267,7 +267,9 @@ function bindSearchResults() {
 }
 
 document.addEventListener('keydown', (e) => {
-  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  // Đang gõ (ô nhập, ô chữ, ô soạn trực tiếp của ghi chú, bộ gõ tiếng Việt đang ghép chữ): không bắt phím tắt.
+  const ae = document.activeElement;
+  const typing = /INPUT|TEXTAREA|SELECT/.test(ae?.tagName) || ae?.isContentEditable || e.target?.closest?.('[contenteditable="true"]') || e.isComposing;
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'n' || e.key === '+') { e.preventDefault(); if (parseHash()[0] === 'ghi-chu') openNote(null); else openQuickAdd(); }
   if (e.key === '/') { e.preventDefault(); location.hash = '#/tim'; }

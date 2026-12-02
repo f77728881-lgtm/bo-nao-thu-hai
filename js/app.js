@@ -384,6 +384,7 @@ main.addEventListener('touchend', () => {
   row.classList.remove('swipe-done', 'swipe-open');
   if (locked !== 'x') return;
   if (row.dataset.ib) { if (dx > 70) ibAction('noi', row.dataset.ib); else if (dx < -70) ibAction('#3_Archive', row.dataset.ib); return; }
+  if (row.dataset.ibv) { if (dx > 70) ibAction('noiv', row.dataset.ibv); else if (dx < -70) openTaskActions(row.dataset.ibv, (x) => openRecord('viec', x)); return; }
   const id = row.dataset.open?.split('/')[1] || row.querySelector('[data-toggle-task]')?.dataset.toggleTask;
   if (dx > 70) row.querySelector('[data-toggle-task]')?.click();
   else if (dx < -70 && id) openTaskActions(id, (x) => openRecord('viec', x)); // vuốt trái: thao tác nhanh

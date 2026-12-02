@@ -240,7 +240,11 @@ function lifeAnswer(fq, ctx) {
   if (/^inbox|inbox chua|chua xu ly inbox|chua xep/.test(fq)) {
     // Inbox = ghi chú chưa có nhãn chính (#1_Work, #2_Life, #3_Archive).
     const MAIN = ['#1_work', '#2_life', '#3_archive'];
-    const chuaXep = (n) => { const l = (n.nhan || []).map((x) => String(x).trim().toLowerCase()); return !l.includes('#prompt') && !l.some((x) => MAIN.includes(x)) && n.loai !== 'Khối dựng sẵn' && n.loai !== 'Câu hỏi lớn'; };
+    const chuaXep = (n) => {
+      const l = (n.nhan || []).map((x) => String(x).trim().toLowerCase());
+      if (l.includes('#prompt') || n.loai === 'Khối dựng sẵn' || n.loai === 'Câu hỏi lớn' || n.du_an_id || n.linh_vuc_id || l.includes('#3_archive')) return false;
+      return !l.some((x) => !MAIN.includes(x) && x !== '#0_inbox'); // không chủ đề → chưa xếp
+    };
     return L('ghi_chu', 'Inbox (ghi chú chưa xếp)', all('ghi_chu').filter(chuaXep), { mau: 'inbox' });
   }
   if (/^(ghi chu|note)\b/.test(fq)) {

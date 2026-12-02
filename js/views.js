@@ -69,7 +69,7 @@ export function todayView() {
     return (st <= t && en >= t) || (e.lap_lai && /FREQ=DAILY/.test(e.lap_lai) && st <= t);
   }).filter((e) => !isUpper(e.ten) && inTab(isDofEvent(e)));
   const [gTu, gDen] = gridRange(t.slice(0, 7));
-  const gToday = gcal.eventsOn(t, gcal.eventsIn(gTu, gDen)).filter((e) => !isUpper(e.ten) && inTab(DOF_TITLE.test(e.ten)));
+  const gToday = khongTrung(gcal.eventsOn(t, gcal.eventsIn(gTu, gDen)), store.all('su_kien').filter((e) => dayOf(e.bat_dau) <= t && (dayOf(e.ket_thuc) || dayOf(e.bat_dau)) >= t)).filter((e) => !isUpper(e.ten) && inTab(DOF_TITLE.test(e.ten)));
   const items = [...events.map((e) => ({ k: gcal.timeKey(e.bat_dau), mine: !isDofEvent(e) || isMine(e.ten), row: eventRow(e) })),
     ...gToday.map((e) => ({ k: gcal.timeKey(e.bat_dau), mine: !DOF_TITLE.test(e.ten) || isMine(e.ten), row: gcal.gcalRow(e) }))]
     .sort((a, b) => (a.k < b.k ? -1 : 1));
@@ -333,6 +333,13 @@ const LAYERS_KEY = 'bnth.calLayers';
 let layers = (() => { try { return { co: true, ca: true, nh: false, ...JSON.parse(localStorage.getItem(LAYERS_KEY) || '{}') }; } catch { return { co: true, ca: true, nh: false }; } })();
 export function toggleLayer(k) { layers = { ...layers, [k]: !layers[k] }; localStorage.setItem(LAYERS_KEY, JSON.stringify(layers)); }
 const COMPANY_CAL = /lịch công ty/i;
+/** Tên rút gọn để so trùng: bỏ ✅, [Doffice], [P3], PC:/EVN:/NPC:, dấu, ký tự lạ; lấy 40 ký tự đầu. */
+const evKey = (s) => fold(String(s || '')).replace(/^(\s*(✅|\[doffice\]|\[p3\]|pc:|evn:|npc:)\s*)+/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+/** Sự kiện Google không trùng với sự kiện trong app cùng ngày (lịch công ty do app đẩy lên, bản [Doffice] cũ ở lịch chính…). */
+export function khongTrung(gEvents, appEvents) {
+  const keys = new Set(appEvents.map((e) => evKey(e.ten)));
+  return gEvents.filter((e) => !COMPANY_CAL.test(gcal.calOf(e.lich_id)?.ten || '') && !keys.has(evKey(e.ten)));
+}
 function itemsOn(day) {
   const allTasks = store.all('viec').filter((v) => dayOf(v.han) === day);
   const allDocs = store.all('van_ban').filter((d) => dayOf(d.han_xu_ly) === day);
@@ -349,7 +356,7 @@ function itemsOn(day) {
     return false;
   });
   const ev2 = events.filter((e) => (isDofEvent(e) ? layers.co : layers.ca));
-  const g = gcal.eventsOn(day, gList).filter((e) => !COMPANY_CAL.test(gcal.calOf(e.lich_id)?.ten || '') && (DOF_TITLE.test(e.ten || '') ? layers.co : layers.ca));
+  const g = khongTrung(gcal.eventsOn(day, gList), events).filter((e) => (DOF_TITLE.test(e.ten || '') ? layers.co : layers.ca));
   const remind = allTasks.filter((v) => v.trang_thai !== 'Xong').length + allDocs.filter((d) => d.trang_thai !== 'Xong' && !store.all('viec').some((v) => (v.van_ban_ids || []).includes(d.id))).length;
   return { tasks, docs, events: ev2, g, remind };
 }

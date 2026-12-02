@@ -88,7 +88,9 @@ export function paraOf(n) {
   if (p) return '@du_an';
   if (n.linh_vuc_id && store.get('linh_vuc', n.linh_vuc_id)) return '@linh_vuc';
   if (ml === INBOX) return INBOX;
-  return '@tai_nguyen';
+  // Tài nguyên phải có chủ đề (vd "Luật lao động"); nhãn Work/Life cũ mà không có chỗ → coi như chưa xếp.
+  if ((n.nhan || []).includes(PROMPT_LABEL) || extraLabels(n).length) return '@tai_nguyen';
+  return INBOX;
 }
 export const paraName = (k) => PARA.find((x) => x.key === k)?.name || k;
 /** Nhóm con trong mỗi ngăn PARA: tên dự án / lĩnh vực / chủ đề. */
@@ -413,6 +415,7 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
       <details class="ne-more" ${!n || st.place === '@du_an' && !st.du_an_id || st.place === '@linh_vuc' && !st.linh_vuc_id ? 'open' : ''}>
         <summary>${icon('folder')} <b>${placeTxt}</b>${topics.length ? ` · ${topics.join(', ')}` : ''}<span class="spacer"></span><small>Lớp ${layer(st)} · sắp xếp ▾</small></summary>
         <div class="ne-row ne-para"><span class="ne-lab">Xếp vào</span>${PARA.map((l) => html`<button class="chip ${st.place === l.key ? 'on' : ''}" data-place="${l.key}">${icon(l.ic)} ${l.name}</button>`)}</div>
+        ${st.place === '@tai_nguyen' && !extraLabels({ nhan: st.nhan }).filter((x) => x !== PROMPT_LABEL).length ? html`<p class="hr-note">Tài nguyên cần một <b>chủ đề</b> (ô Chủ đề bên dưới, vd: Luật lao động, Mẫu văn bản). Không có chủ đề thì ghi chú quay về Inbox.</p>` : ''}
         ${st.place === '@du_an' ? html`<label class="ne-lab2">Dự án sẽ dùng ghi chú này<select class="ne-proj"><option value="">— chọn dự án —</option>${store.all('du_an').filter((d) => (d.trang_thai !== 'Xong' && d.trang_thai !== 'Ý tưởng') || d.id === st.du_an_id).map((d) => html`<option value="${d.id}" ${d.id === st.du_an_id ? raw('selected') : ''}>${d.ten}</option>`)}</select></label>` : ''}
         ${st.place === '@linh_vuc' ? html`<label class="ne-lab2">Lĩnh vực<select class="ne-area"><option value="">— chọn lĩnh vực —</option>${store.all('linh_vuc').sort((a, b) => (a.thu_tu || 99) - (b.thu_tu || 99)).map((a) => html`<option value="${a.id}" ${a.id === st.linh_vuc_id ? raw('selected') : ''}>${a.bieu_tuong || ''} ${a.ten}</option>`)}</select></label>` : ''}
         <div class="ne-row"><span class="ne-lab">Chủ đề</span>${extraLabels({ nhan: st.nhan }).map((x) => html`<button class="chip on" data-rm-label="${x}">${x} ✕</button>`)}<input class="ne-label" placeholder="vd: Luật lao động, HSK" list="ne-labels"><datalist id="ne-labels">${[...new Set(store.all('ghi_chu').flatMap(extraLabels))].map((x) => html`<option value="${x}">`)}</datalist></div>
@@ -663,7 +666,7 @@ export function dictate(btn, ta) {
 export const notesTab = () => tab;
 export const setNotesTab = (t) => { tab = t; query = ''; localStorage.setItem('bnth.noteTab', t); };
 /** Ghi chú đang nằm ở Inbox (chưa xếp): không có nhãn chính, không phải mẫu lệnh hay khối dựng sẵn/câu hỏi lớn. */
-export const isInboxNote = (n) => mainLabel(n) === INBOX && !(n.nhan || []).includes('#Prompt') && !isSpecial(n);
+export const isInboxNote = (n) => paraOf(n) === INBOX && !(n.nhan || []).includes('#Prompt') && !isSpecial(n);
 /** Số mục Inbox: ghi chú chưa xếp + mục Inbox cũ chưa xử lý (nếu còn). */
 export const inboxCount = () => store.all('ghi_chu').filter(isInboxNote).length + store.all('inbox').filter((i) => !i.da_xu_ly).length;
 // Liên kết có data-open-inbox → mở Ghi chú ở tab Inbox.

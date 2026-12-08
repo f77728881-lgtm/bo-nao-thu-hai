@@ -14,6 +14,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap">
   <link rel="stylesheet" href="css/app.css">
   <script>
     // Áp dụng giao diện đã chọn trước khi vẽ trang (tránh nháy màu)
@@ -21,7 +23,7 @@
       try {
         var p = JSON.parse(localStorage.getItem('bnth.prefs') || '{}'), r = document.documentElement;
         var dark = p.theme === 'dark' || ((!p.theme || p.theme === 'auto') && matchMedia('(prefers-color-scheme: dark)').matches);
-        r.dataset.theme = dark ? 'dark' : 'light'; r.dataset.size = p.size || 'm'; r.dataset.accent = p.accent || 'teal';
+        r.dataset.theme = dark ? 'dark' : 'light'; r.dataset.size = p.size || 'm'; r.dataset.accent = p.accent || 'teal'; r.dataset.skin = p.skin || 'luoi';
       } catch (e) {}
     })();
   </script>

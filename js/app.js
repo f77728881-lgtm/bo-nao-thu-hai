@@ -94,8 +94,10 @@ function render() {
   }
   // Giữ các mục đang mở (<details>) khi vẽ lại cùng trang: nhận diện bằng chữ ở dòng tóm tắt.
   const openKeys = document.body.dataset.lastRoute === route ? new Set([...main.querySelectorAll('details[open] > summary')].map(sumKey)) : new Set();
+  const newRoute = document.body.dataset.lastRoute !== route;
   document.body.dataset.lastRoute = route;
   main.innerHTML = view(arg).__raw;
+  if (newRoute) { main.classList.remove('view-enter'); void main.offsetWidth; main.classList.add('view-enter'); } // hiện dần khi đổi màn
   if (openKeys.size) main.querySelectorAll('details > summary').forEach((s) => { if (openKeys.has(sumKey(s))) s.parentElement.open = true; });
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === route || (route === 'bang' && a.dataset.route === 'them') || ((route === 'ma-tran' || route === 'kanban') && a.dataset.route === 'viec')));
   if (route === 'ghi-chu') bindNotes(main, render);

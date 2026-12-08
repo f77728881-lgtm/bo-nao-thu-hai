@@ -1631,7 +1631,7 @@ main .hint.open { cursor: pointer; }
 .rm-tile.on .rm-tn { color: var(--c, var(--accent)); }
 .rm-tile.zero b { opacity: .35; }
 .rm-tile .rm-tsub { position: absolute; right: 12px; top: 38px; font-size: .65rem; color: var(--muted); }
-.rm-sub { margin: 10px 4px 4px; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.rm-sg { margin: 10px 4px 4px; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .rm-li.zero .rm-ln { color: var(--muted); }
 .rm-li.zero .rm-ti { opacity: .55; }
 .rm-li.on { box-shadow: inset 3px 0 0 var(--accent); }
@@ -1724,3 +1724,49 @@ html[data-skin="luoi"] body.boot .today-main .tw:nth-child(n+5) { animation-dela
 html[data-skin="luoi"] body.boot .today-rail .tw:nth-child(1) { animation-delay: .2s; } html[data-skin="luoi"] body.boot .today-rail .tw:nth-child(2) { animation-delay: .3s; }
 html[data-skin="luoi"] body.boot .today-rail .tw:nth-child(n+3) { animation-delay: .4s; }
 @media (prefers-reduced-motion: reduce) { html[data-skin="luoi"] body.boot * { animation: none !important; } }
+
+/* ---------- Lưới điện đêm: hoàn thiện ---------- */
+/* Không khí: quầng sáng hổ phách mờ ở đỉnh như đèn trạm, lưới ô phía sau */
+html[data-skin="luoi"][data-theme="dark"] body {
+  background-image:
+    radial-gradient(ellipse 120% 50% at 50% -10%, rgba(255, 181, 71, .10), transparent 60%),
+    radial-gradient(ellipse 80% 40% at 100% 100%, rgba(46, 196, 182, .06), transparent 60%),
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: auto, auto, 24px 24px, 24px 24px;
+}
+/* Tiêu đề các màn cùng một phông cá tính */
+html[data-skin="luoi"] .nx-head h1, html[data-skin="luoi"] .rm-head h1, html[data-skin="luoi"] .pa-head h1, html[data-skin="luoi"] .hr-head h1 {
+  font-family: var(--f-display); font-weight: 800; letter-spacing: -.04em; line-height: 1;
+}
+html[data-skin="luoi"] .rm-head h1 { color: var(--text) !important; }
+html[data-skin="luoi"] .n-title, html[data-skin="luoi"] .nx-txt b, html[data-skin="luoi"] .rc-title, html[data-skin="luoi"] .ne-title { font-family: var(--f-display); font-weight: 700; letter-spacing: -.015em; }
+/* Nút nổi ＋ và nút chính: hổ phách, chữ sẫm (ghi đè kiểu iOS) */
+html[data-skin="luoi"] .fab { background: var(--primary) !important; color: var(--primary-ink) !important; box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 22%, transparent), 0 8px 22px rgba(0, 0, 0, .35) !important; }
+html[data-skin="luoi"] .btn-primary { background: var(--primary) !important; color: var(--primary-ink) !important; border-color: transparent !important; }
+/* Ô lọc Việc, số đếm, đồng hồ: chữ số đơn cách */
+html[data-skin="luoi"] .rm-tile b, html[data-skin="luoi"] .rm-li em, html[data-skin="luoi"] .nx-meta time, html[data-skin="luoi"] .hb-streak, html[data-skin="luoi"] .rc-time,
+html[data-skin="luoi"] .bp-h time, html[data-skin="luoi"] .tt-chip.mk, html[data-skin="luoi"] .row-title b { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+html[data-skin="luoi"] .rm-tile b { font-weight: 500; }
+html[data-skin="luoi"] .rm-tile, html[data-skin="luoi"] .rm-li, html[data-skin="luoi"] .nx-list, html[data-skin="luoi"] .ask-tip { border: 1px solid var(--line); }
+/* Nhãn nhóm kiểu bảng điều khiển: chữ in hoa nhỏ, giãn chữ */
+html[data-skin="luoi"] .rm-lg, html[data-skin="luoi"] .rm-sg, html[data-skin="luoi"] .nx-g, html[data-skin="luoi"] .ask-gh, html[data-skin="luoi"] .focus-sub {
+  font-family: var(--f-num); font-weight: 500; font-size: .68rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted);
+}
+/* Đèn trạng thái: chấm nhỏ phát sáng cạnh tiêu đề thẻ Cần xếp và Ưu tiên */
+html[data-skin="luoi"] .inbox-now .card-title::after, html[data-skin="luoi"] .focus .card-title::after {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; margin-left: 8px; display: inline-block; vertical-align: middle;
+  background: var(--primary); box-shadow: 0 0 8px var(--primary);
+}
+html[data-skin="luoi"] .focus .card-title::after { background: var(--green); box-shadow: 0 0 8px var(--green); }
+html[data-skin="luoi"] .review-cta { background: linear-gradient(135deg, #1A2D48, #0B1626) !important; color: var(--text) !important; border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent); }
+html[data-skin="luoi"]:not([data-theme="dark"]) .review-cta { background: linear-gradient(135deg, #12223A, #0B1626) !important; color: #E6EEF8 !important; }
+html[data-skin="luoi"] .review-cta .ic { color: var(--primary); }
+/* Thanh điều hướng: mục đang chọn là “công tắc” hổ phách */
+html[data-skin="luoi"] .nav a.on .ic { color: var(--primary-ink); }
+html[data-skin="luoi"] .nav a { border-radius: 12px; }
+/* Logo sáng nhẹ trên nền tối */
+html[data-skin="luoi"][data-theme="dark"] .brand-logo { filter: drop-shadow(0 0 6px rgba(255, 181, 71, .25)); }
+/* Chuyển màn: nội dung hiện dần nhẹ (không áp khi giảm chuyển động) */
+@keyframes bnth-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+html[data-skin="luoi"] main.view-enter { animation: bnth-fade .22s ease-out both; }
+@media (prefers-reduced-motion: reduce) { html[data-skin="luoi"] main.view-enter { animation: none; } }

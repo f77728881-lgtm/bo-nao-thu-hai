@@ -173,3 +173,15 @@ export function fixCheck(el) {
     });
   });
 }
+
+/** Bút phê D-Office là chuỗi dòng “Tên - dd/mm/yyyy hh:mm:ss” xen dòng ý kiến: tách thành từng lượt. */
+export function butPheList(text) {
+  const out = [];
+  String(text || '').split(/\n+/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
+    const m = l.match(/^(.+?)\s+-\s+(\d{1,2}\/\d{1,2}\/\d{4})(?:\s+(\d{1,2}:\d{2}))?/);
+    if (m) out.push({ ai: m[1], ngay: m[2].replace(/\/\d{4}$/, ''), gio: m[3] || '', y: [] });
+    else if (out.length) out[out.length - 1].y.push(l);
+    else out.push({ ai: '', ngay: '', gio: '', y: [l] });
+  });
+  return out;
+}

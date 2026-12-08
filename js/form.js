@@ -2,7 +2,8 @@
 import * as store from './store.js';
 import { call } from './api.js';
 import { html, raw, esc, fold, whenLabel, fmtDate, today, addDays } from './util.js';
-import { openSheet, label, TABLE_META, toast, errorToast, closeSheet } from './ui.js';
+import { openSheet, label, TABLE_META, toast, errorToast, closeSheet, butPheHtml } from './ui.js';
+import { butPheList } from './md.js';
 import { askBox } from './claude.js';
 import { PRESETS, tenLap } from './laplai.js';
 import { THANH_PHO, TINH_CU } from './diadanh.js';
@@ -57,6 +58,8 @@ export function quickDay(k, t = today()) {
   return '';
 }
 
+// Nút ngày nhanh (Hôm nay, Mai…) chỉ ở trường hạn chính; ngày khác chọn bằng lịch để biểu mẫu gọn.
+const CHIP_FIELDS = new Set(['han', 'han_xu_ly']);
 function fieldInput(table, k, f, v) {
   const id = `f-${k}`;
   const lab = html`<label for="${id}">${f.label || label(k)}${f.required ? html` <i class="req">*</i>` : ''}</label>`;
@@ -77,11 +80,11 @@ function fieldInput(table, k, f, v) {
       if (asChips(f)) return html`<div class="field">${html`<label>${f.label || label(k)}</label>`}<div class="seg seg-pick">${f.values.map((o) => html`<label><input type="radio" name="${k}" value="${o}" ${o === v ? raw('checked') : ''}><span>${o}</span></label>`)}</div></div>`;
       return html`<div class="field">${lab}<select id="${id}" name="${k}"><option value=""></option>${f.values.map((o) => html`<option ${o === v ? raw('selected') : ''}>${o}</option>`)}</select></div>`;
     case 'date':
-      return html`<div class="field">${lab}<input id="${id}" name="${k}" type="date" value="${v || ''}">${dateChips(id)}</div>`;
+      return html`<div class="field">${lab}<input id="${id}" name="${k}" type="date" value="${v || ''}">${CHIP_FIELDS.has(k) ? dateChips(id) : ''}</div>`;
     case 'when': {
       const d = v ? v.slice(0, 10) : '';
       const t = v && v.length > 10 ? v.slice(11, 16) : '';
-      return html`<div class="field">${lab}<div class="when"><input id="${id}" name="${k}" type="date" value="${d}"><input name="${k}__time" type="time" value="${t}" aria-label="Giờ"></div>${dateChips(id)}</div>`;
+      return html`<div class="field">${lab}<div class="when"><input id="${id}" name="${k}" type="date" value="${d}"><input name="${k}__time" type="time" value="${t}" aria-label="Giờ"></div>${CHIP_FIELDS.has(k) ? dateChips(id) : ''}</div>`;
     }
     case 'ref': {
       const opts = store.all(f.ref).sort((a, b) => fold(store.titleOf(f.ref, a)).localeCompare(fold(store.titleOf(f.ref, b))));
@@ -264,6 +267,7 @@ function extraFor0(table, rec) {
     rows.sort((a, b) => (units[a.don_vi_id]?.stt || 999) - (units[b.don_vi_id]?.stt || 999));
     const sent = rows.filter((r) => r.da_gui).length;
     return html`
+      ${rec.but_phe ? html`<section class="sub"><h4>Bút phê <span class="count">${butPheList(rec.but_phe).length}</span></h4>${butPheHtml(rec.but_phe)}</section>` : ''}
       <section class="sub">
         <h4>Việc phát sinh (${tasks.length}) <button type="button" class="link" data-new-task>+ Thêm việc</button></h4>
         <ul class="mini">${tasks.map((t) => html`<li data-open="viec/${t.id}">${t.trang_thai === 'Xong' ? '✅' : '◻️'} ${t.ten}${t.han ? html` · ${whenLabel(t.han)}` : ''}</li>`)}</ul>

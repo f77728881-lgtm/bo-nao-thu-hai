@@ -8,7 +8,7 @@ import { stripHtml, addPhotos, openPhoto, onPhotos, thumbUrl } from './photos.js
 import { askBox } from './claude.js';
 import { mdNote, mdInline, wrapSel, prefixLines, htmlToMd, richCmd, fixCheck } from './md.js';
 import { relatedHtml } from './links.js';
-import { PROMPT_LABEL, isPrompt, promptCardExtra, usePrompt, addStarterPrompts } from './prompts.js';
+import { PROMPT_LABEL, isPrompt, promptCardExtra, usePrompt, addStarterPrompts, promptPlain, promptVars } from './prompts.js';
 
 export const MAIN_LABELS = [
   { key: '#0_Inbox', name: 'Inbox', ic: 'inbox', hint: 'Mới nhập, chưa phân loại' },
@@ -148,7 +148,7 @@ function card(n) {
   }
   const showMain = (tab === 'all' || query) && !isPrompt(n);
   const tags = [...(showMain ? [paraName(paraOf(n))] : []), ...extraLabels(n).filter((x) => x !== PROMPT_LABEL || tab !== PROMPT_LABEL)];
-  if (isPrompt(n)) body = html`<div class="n-text n-prompt">${String(n.noi_dung || '').slice(0, 280)}${String(n.noi_dung || '').length > 280 ? '…' : ''}</div>${promptCardExtra(n)}`;
+  if (isPrompt(n)) body = html`<div class="n-text n-prompt">${promptPlain(n.noi_dung).slice(0, 200)}${promptPlain(n.noi_dung).length > 200 ? '…' : ''}</div>${promptCardExtra(n)}`;
   return html`<article class="note ${isPrompt(n) ? 'is-prompt' : ''} ${colorClass(n.mau)} ${n._pending ? 'is-pending' : ''}" data-note="${n.id}" tabindex="0">
     ${n.ghim ? html`<span class="n-pin" title="Đã ghim">${icon('pin')}</span>` : ''}
     ${n.tieu_de && n.tieu_de !== n.noi_dung ? html`<h3 class="n-title">${n.tieu_de}</h3>` : ''}
@@ -199,12 +199,19 @@ const titleOf = (n) => (n.tieu_de || '').trim() || String(n.noi_dung || '').spli
 function noteRow(n) {
   const pend = n._pending ? ' is-pending' : '';
   const place = query && !isPrompt(n) ? paraName(paraOf(n)) : '';
+  const pr = isPrompt(n);
+  const nv = pr ? promptVars(n.noi_dung).length : 0;
+  const prev = pr ? promptPlain(n.noi_dung).slice(0, 140) : previewOf(n);
+  const tags = pr ? [] : extraLabels(n).slice(0, 2);
+  // Phân tầng: tên → tóm tắt/xem trước → dòng phụ (giờ · nơi · nhãn · nút Dùng)
   return html`<li class="nx-row${pend} ${n.id === activeNote ? 'on' : ''}" data-note="${n.id}" tabindex="0">
     <div class="nx-txt"><b>${n.ghim ? html`<span class="nx-pin">${icon('pin')}</span>` : ''}${titleOf(n)}</b>
-      <small><time>${whenShort(n.updated_at)}</time> ${previewOf(n)}</small>
-      ${place ? html`<em class="nx-where">${icon('folder')} ${n.du_an_id && store.get('du_an', n.du_an_id) ? store.get('du_an', n.du_an_id).ten : place}</em>` : ''}</div>
+      <small class="nx-prev">${prev}</small>
+      <span class="nx-meta"><time>${whenShort(n.updated_at)}</time>
+        ${place ? html`<em class="nx-where">${icon('folder')} ${n.du_an_id && store.get('du_an', n.du_an_id) ? store.get('du_an', n.du_an_id).ten : place}</em>` : ''}
+        ${tags.map((t) => html`<i class="nx-tag">${t}</i>`)}
+        ${pr ? html`<i class="nx-tag">${nv ? nv + ' chỗ trống' : 'Prompt'}</i><button class="nx-use" data-prompt-use="${n.id}">${icon('spark')} Dùng</button>` : ''}</span></div>
     ${n.anh?.length ? html`<img class="nx-thumb" src="${thumbUrl(n.anh[0])}" alt="" loading="lazy">` : ''}
-    ${isPrompt(n) ? html`<button class="btn btn-ghost nx-use" data-prompt-use="${n.id}">Dùng</button>` : ''}
   </li>`;
 }
 
@@ -215,9 +222,9 @@ function folders() {
   const list = [
     { key: 'all', name: 'Tất cả', ic: 'note', n: plain.length },
     ...PARA.map((l) => ({ key: l.key, name: l.name, ic: l.ic, n: counts[l.key] || 0 })),
-    { key: KHOI_TAB, name: 'Khối dựng sẵn', ic: 'grid', n: all.filter((n) => n.loai === KHOI).length, sep: true },
-    { key: CH_TAB, name: 'Câu hỏi lớn', ic: 'spark', n: all.filter((n) => n.loai === CAU_HOI).length },
-    { key: PROMPT_LABEL, name: 'Prompt AI', ic: 'copy', n: all.filter(isPrompt).length }
+    { key: KHOI_TAB, name: 'Khối dựng sẵn', ic: 'grid', n: all.filter((n) => n.loai === KHOI).length, sep: true, sp: true },
+    { key: CH_TAB, name: 'Câu hỏi lớn', ic: 'spark', n: all.filter((n) => n.loai === CAU_HOI).length, sp: true },
+    { key: PROMPT_LABEL, name: 'Prompt AI', ic: 'copy', n: all.filter(isPrompt).length, sp: true }
   ];
   const topics = [...new Set(plain.flatMap(extraLabels))].sort((a, b) => fold(a).localeCompare(fold(b))).map((o) => ({ key: o, name: o, ic: 'list', n: plain.filter((x) => (x.nhan || []).includes(o)).length, topic: true }));
   return { list, topics };
@@ -230,18 +237,19 @@ export function notesView() {
   const pinned = notes.filter((n) => n.ghim);
   const groups = [];
   notes.filter((n) => !n.ghim).forEach((n) => { const g = dateGroup(n.updated_at); let G = groups.find((x) => x.g === g); if (!G) groups.push(G = { g, items: [] }); G.items.push(n); });
-  const hint = PARA.find((l) => l.key === tab)?.hint || (tab === KHOI_TAB ? 'Đoạn văn, mẫu công văn, dàn ý… dùng lại thay vì viết từ đầu.' : tab === CH_TAB ? 'Câu hỏi anh theo đuổi lâu dài; gắn ghi chú vào để ý tưởng tích lũy.' : tab === PROMPT_LABEL ? 'Prompt có chỗ trống {{…}}; bấm “Dùng” để điền rồi sao chép.' : '');
+  const hint = PARA.find((l) => l.key === tab)?.hint || (tab === KHOI_TAB ? 'Đoạn văn, mẫu công văn, dàn ý… dùng lại thay vì viết từ đầu.' : tab === CH_TAB ? 'Câu hỏi anh theo đuổi lâu dài; gắn ghi chú vào để ý tưởng tích lũy.' : tab === PROMPT_LABEL ? 'Bấm “Dùng” để điền chỗ trống [ … ] rồi sao chép.' : '');
   return html`<div class="nx">
     <aside class="nx-folders">
       <h2>Thư mục</h2>
-      ${list.map((f) => html`${f.sep ? html`<hr>` : ''}<button class="nx-f ${tab === f.key && !query ? 'on' : ''}" data-note-tab="${f.key}">${icon(f.ic)}<span>${f.name}</span><em>${f.n}</em></button>`)}
+      ${list.map((f) => html`${f.sep ? html`<h3>Loại đặc biệt</h3>` : ''}<button class="nx-f ${tab === f.key && !query ? 'on' : ''}" data-note-tab="${f.key}">${icon(f.ic)}<span>${f.name}</span><em>${f.n}</em></button>`)}
       ${topics.length ? html`<h3>Chủ đề</h3>${topics.map((f) => html`<button class="nx-f small ${tab === f.key && !query ? 'on' : ''}" data-note-tab="${f.key}">${icon('list')}<span>${f.name}</span><em>${f.n}</em></button>`)}` : ''}
     </aside>
     <section class="nx-main">
       <header class="nx-head">
         <h1>${query ? 'Tìm kiếm' : cur.name}</h1>
         <select class="nx-sel" data-note-folder aria-label="Thư mục">
-        ${list.map((f) => html`<option value="${f.key}" ${tab === f.key ? raw('selected') : ''}>${f.name} (${f.n})</option>`)}
+        <optgroup label="Nơi xếp (PARA)">${list.filter((f) => !f.sp).map((f) => html`<option value="${f.key}" ${tab === f.key ? raw('selected') : ''}>${f.name} (${f.n})</option>`)}</optgroup>
+        <optgroup label="Loại đặc biệt">${list.filter((f) => f.sp).map((f) => html`<option value="${f.key}" ${tab === f.key ? raw('selected') : ''}>${f.name} (${f.n})</option>`)}</optgroup>
         ${topics.length ? html`<optgroup label="Chủ đề">${topics.map((f) => html`<option value="${f.key}" ${tab === f.key ? raw('selected') : ''}>${f.name} (${f.n})</option>`)}</optgroup>` : ''}
       </select>
 

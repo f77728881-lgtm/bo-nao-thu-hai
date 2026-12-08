@@ -168,7 +168,7 @@ export function askBox(table, r) {
   const list = r ? contextPrompts(table, r) : [];
   const gem = r ? gemPrompts(table, r) : [];
   if (!list.length && !gem.length) return '';
-  return html`<details class="ask-box"><summary>✨ Nhờ AI</summary><div class="ask-list">${list.map(([label, text]) => html`<button type="button" class="ask-item" data-ask-text="${text}">${label}</button>`)}${gem.map(([label, text]) => html`<button type="button" class="ask-item gem" data-gem-text="${text}">🔷 ${label} (Gemini)</button>`)}</div></details>`;
+  return html`<details class="ask-box"><summary>✨ Nhờ AI</summary>${list.length ? html`<h5 class="ask-gh">Claude</h5><div class="ask-list">${list.map(([label, text]) => html`<button type="button" class="ask-item" data-ask-text="${text}">${label}</button>`)}</div>` : ''}${gem.length ? html`<h5 class="ask-gh">Gemini</h5><div class="ask-list">${gem.map(([label, text]) => html`<button type="button" class="ask-item gem" data-gem-text="${text}">${label}</button>`)}</div>` : ''}</details>`;
 }
 
 // Một trình nghe chung cho mọi nút [data-ask-text] (kể cả trong bảng trượt).

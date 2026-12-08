@@ -173,12 +173,20 @@ export async function quickStart() {
   } catch (e) { errorToast(e); }
 }
 
+/** Một dòng gọn cho dòng thói quen đọc: “Tên sách · 12/30′ hôm nay”. */
+export function readLine(h) {
+  const b = currentBook();
+  const need = Math.max(30, Number(h?.dem_gio_phut) || 30);
+  return (b ? b.ten + ' · ' : '') + minutesOn(today()) + '/' + need + '′ hôm nay';
+}
+
 /** Thẻ Đọc sách trên Hôm nay: chưa đọc → nút ▶ to; đang đọc → vòng đếm ngược lớn; đọc đủ → 1 dòng gọn. */
 export function todayReadCard() {
   const h = readHabit();
   const p = running();
   const b = p ? bookOf(p) : currentBook();
   if (!h && !b && !p) return raw('');
+  if (h && !p) return raw(''); // đã gộp vào dòng thói quen đọc sách (habitStrip)
   const need = Math.max(30, Number(h?.dem_gio_phut) || 30);
   const mins = minutesOn(today());
   const pct = b && b.so_trang ? Math.min(100, Math.round(100 * (Number(b.trang_hien_tai) || 0) / Number(b.so_trang))) : 0;

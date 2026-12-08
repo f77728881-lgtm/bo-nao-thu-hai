@@ -27,18 +27,19 @@ export async function doQuick(id, kind) {
 }
 
 /** Bảng thao tác nhanh (vuốt trái trên điện thoại). */
-export function openTaskActions(id, openFull) {
+export function openTaskActions(id, openFull, opt = {}) {
   const v = store.get('viec', id); if (!v) return;
   const box = document.createElement('div');
   const b = (k, l) => html`<button class="qa-big" data-k="${k}">${l}</button>`;
   box.innerHTML = html`<p class="hint">${v.ten}${v.han ? ' · hạn ' + whenLabel(v.han) : ''}</p>
     <h4 class="ios-g">Dời hạn</h4><div class="qa-grid">${b('0', 'Hôm nay')}${b('1', 'Mai')}${b('mon', 'Thứ 2 tới')}</div>
     <h4 class="ios-g">Trạng thái</h4><div class="qa-grid">${b('doing', 'Đang làm')}${b('wait', 'Chờ')}${b('done', 'Xong')}</div>
-    <div class="qa-grid" style="margin-top:12px">${b('gap', v.gap ? 'Bỏ gấp' : 'Gấp')}${b('open', 'Mở chi tiết')}</div>`.__raw;
+    <div class="qa-grid" style="margin-top:12px">${b('gap', v.gap ? 'Bỏ gấp' : 'Gấp')}${b('open', 'Mở chi tiết')}${opt.archive ? b('arch', 'Bỏ (lưu trữ)') : ''}</div>`.__raw;
   const sh = openSheet(box, { title: 'Thao tác nhanh' });
   box.querySelectorAll('[data-k]').forEach((x) => (x.onclick = () => {
     sh.close();
     if (x.dataset.k === 'open') setTimeout(() => openFull?.(id), 200);
+    else if (x.dataset.k === 'arch') opt.archive();
     else doQuick(id, x.dataset.k);
   }));
 }

@@ -112,10 +112,15 @@ export function tasksView() {
   if (!SMART.some((s) => s.k === cur) && !listMeta(cur).rec) cur = 'today';
   const all = store.all('viec');
   const groups = myLists();
-  const count = (k) => all.filter(listFilter(k)).filter((v) => (k === 'done' ? true : open(v))).length;
+  const weekAgo = addDays(today(), -6);
+  const count = (k) => (k === 'done' ? all.filter((v) => !open(v) && v.hoan_thanh_luc && String(v.hoan_thanh_luc).slice(0, 10) >= weekAgo).length
+    : all.filter(listFilter(k)).filter(open).length);
+  const li = (l) => { const n = count(l.k); return html`<li><button class="rm-li ${cur === l.k ? 'on' : ''} ${n ? '' : 'zero'}" data-rm-list="${l.k}" aria-pressed="${cur === l.k}"><span class="rm-ti sm" style="background:${l.kind === 'p' ? '#34c759' : '#007aff'}">${l.kind === 'p' ? icon('folder') : raw(`<span class="rm-emo">${l.rec.bieu_tuong || '•'}</span>`)}</span><span class="rm-ln">${l.name}</span><em>${n || ''}</em></button></li>`; };
+  // Dự án và Lĩnh vực tách riêng; mục có việc lên trước (nhiều việc trước), mục trống mờ đi
+  const sub = (lists, kind, lab) => { const xs = lists.filter((l) => l.kind === kind).map((l) => ({ l, n: count(l.k) })).sort((a, b) => (b.n > 0) - (a.n > 0) || b.n - a.n).map((x) => x.l); return xs.length ? html`<h5 class="rm-sub">${lab}</h5><ul class="rm-lists">${xs.map(li)}</ul>` : ''; };
   const side = html`<div class="rm-side">
-    <div class="rm-tiles">${SMART.map((s) => html`<button class="rm-tile ${cur === s.k ? 'on' : ''}" data-rm-list="${s.k}"><span class="rm-ti" style="background:${s.color}">${icon(s.ic)}</span><b>${s.k === 'done' ? '' : count(s.k)}</b><span class="rm-tn">${s.name}</span></button>`)}</div>
-    ${Object.entries(groups).map(([g, lists]) => lists.length ? html`<h4 class="rm-lg">${g}</h4><ul class="rm-lists">${lists.map((l) => html`<li><button class="rm-li ${cur === l.k ? 'on' : ''}" data-rm-list="${l.k}"><span class="rm-ti sm" style="background:${l.kind === 'p' ? '#34c759' : '#007aff'}">${l.kind === 'p' ? icon('folder') : raw(`<span class="rm-emo">${l.rec.bieu_tuong || '•'}</span>`)}</span><span class="rm-ln">${l.name}</span><em>${count(l.k) || ''}</em></button></li>`)}</ul>` : '')}
+    <div class="rm-tiles">${SMART.map((s) => { const n = count(s.k); return html`<button class="rm-tile ${cur === s.k ? 'on' : ''} ${n ? '' : 'zero'}" style="--c:${s.color}" data-rm-list="${s.k}" aria-pressed="${cur === s.k}"><span class="rm-ti" style="background:${s.color}">${icon(s.ic)}</span><b>${n}</b>${s.k === 'done' ? html`<small class="rm-tsub">7 ngày</small>` : ''}<span class="rm-tn">${s.name}</span></button>`; })}</div>
+    ${Object.entries(groups).map(([g, lists]) => lists.length ? html`<h4 class="rm-lg">${g}</h4>${sub(lists, 'p', 'Dự án')}${sub(lists, 'a', 'Lĩnh vực')}` : '')}
     <div class="rm-views"><a class="rm-view" href="#/ma-tran">${icon('grid')} Ma trận ưu tiên</a><a class="rm-view" href="#/kanban">${icon('list')} Bảng Kanban</a></div>
     <div class="rm-side-foot"><button class="link" data-new="du_an">＋ Dự án</button><button class="link" data-new="linh_vuc">＋ Lĩnh vực</button></div>
   </div>`;

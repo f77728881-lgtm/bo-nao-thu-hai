@@ -106,19 +106,19 @@ export function todayView() {
   const off = !(personal && !statFilter);
   return html`
     ${topCard(t)}
+    ${!statFilter ? askTipCard() : ''}
     <div class="today ${off ? 'no-rail' : ''}">
       <div class="today-main">
         ${o(0, inboxCard())}
+        ${!off ? o(1, focusCard()) : ''}
         ${o(2, tabs)}${o(3, stats)}
         ${!statFilter ? o(4, healthCard()) : ''}
-        ${!off ? o(6, focusCard()) : ''}
         <div class="tw" style="order:9"><div class="grid today-grid">${body}</div></div>
         ${!statFilter ? o(10, weeklyCta()) : ''}
         ${!off ? o(11, closeDayCard()) : ''}
       </div>
       <aside class="today-rail" aria-label="Cá nhân">
-        ${o(1, todayReadCard())}
-        ${!statFilter ? o(5, askTipCard()) : ''}
+        ${o(5, todayReadCard())}
         ${!off ? html`${o(7, upcomingTripCard())}${o(8, habitStrip())}` : ''}
         ${!statFilter ? o(10, banTinCard()) : ''}
       </aside>
@@ -272,12 +272,29 @@ function weekBucket(han) {
   const sun = addDays(t, 6 - wd), nextSun = addDays(sun, 7);
   return d <= sun ? 'Tuần này' : d <= nextSun ? 'Tuần sau' : 'Sau đó';
 }
+/** Văn bản trích yếu gần giống nhau (cùng 40 ký tự đầu): tìm phần khác biệt để hiện thêm một dòng phân biệt. */
+function docDiffs(docs) {
+  const g = {}; docs.forEach((d) => { const k = fold(d.trich_yeu || '').slice(0, 40); if (k.length >= 20) (g[k] = g[k] || []).push(d); });
+  const out = {};
+  Object.values(g).filter((xs) => xs.length > 1).forEach((xs) => {
+    const ts = xs.map((d) => String(d.trich_yeu || ''));
+    let i = 0; while (ts.every((t) => t[i] !== undefined && fold(t[i]) === fold(ts[0][i]))) i++;
+    while (i > 0 && !/\s/.test(ts[0][i - 1])) i--; // lùi về đầu từ
+    xs.forEach((d, j) => {
+      const tail = ts[j].slice(i).trim();
+      const day = d.ngay_den || d.ngay_ban_hanh || (d.created_at || '').slice(0, 10);
+      out[d.id] = (tail ? '…' + tail.slice(0, 80) : 'cùng trích yếu') + (day ? ' · ' + fmtDate(day.slice(0, 10)) : '');
+    });
+  });
+  return out;
+}
+let DIFF = {};
 function docItem(d) {
   const area = d.linh_vuc_id && store.get('linh_vuc', d.linh_vuc_id);
   const sug = !area && d.trang_thai !== 'Xong' ? suggestArea(d) : null;
   const task = store.all('viec').find((v) => (v.van_ban_ids || []).includes(d.id));
   const proj = task?.du_an_id && store.get('du_an', task.du_an_id);
-  return html`${docRow(d)}<li class="doc-para">${area ? html`<span class="tag">${area.bieu_tuong || '🗂'} ${area.ten}</span>` : sug ? html`<button class="chip sug" data-doc-area="${d.id}|${sug.id}">Gợi ý: ${sug.bieu_tuong || ''} ${sug.ten} ✓</button>` : html`<button class="chip" data-open="van_ban/${d.id}">＋ Chọn lĩnh vực</button>`}${proj ? html`<span class="tag">📁 ${proj.ten}</span>` : task ? html`<span class="tag">${task.trang_thai === 'Xong' ? '✓ Việc đã xong' : 'Việc: ' + task.trang_thai.toLowerCase()}</span>` : ''}</li>`;
+  return html`${docRow(d, DIFF[d.id])}<li class="doc-para">${area ? html`<span class="tag">${area.bieu_tuong || '🗂'} ${area.ten}</span>` : sug ? html`<button class="chip sug" data-doc-area="${d.id}|${sug.id}">Gợi ý: ${sug.bieu_tuong || ''} ${sug.ten} ✓</button>` : html`<button class="chip" data-open="van_ban/${d.id}">＋ Chọn lĩnh vực</button>`}${proj ? html`<span class="tag">📁 ${proj.ten}</span>` : task ? html`<span class="tag">${task.trang_thai === 'Xong' ? '✓ Việc đã xong' : 'Việc: ' + task.trang_thai.toLowerCase()}</span>` : ''}</li>`;
 }
 export function docsView() {
   const f = ['open', 'track', 'info', 'done'].includes(docFilter) ? docFilter : 'open';
@@ -289,6 +306,7 @@ export function docsView() {
     done: (d) => d.trang_thai === 'Xong'
   };
   let docs = all.filter(pick[f]);
+  DIFF = docDiffs(docs);
   let body;
   if (f === 'open') {
     docs.sort((a, b) => ((a.han_xu_ly || '9999') < (b.han_xu_ly || '9999') ? -1 : 1));
@@ -298,13 +316,13 @@ export function docsView() {
     if (!docs.length) body = html`<p class="empty big">Không còn văn bản cần xử lý 👏</p>`;
   } else {
     docs.sort((a, b) => (f === 'done' ? ((a.updated_at < b.updated_at) ? 1 : -1) : ((a.han_xu_ly || '9999') < (b.han_xu_ly || '9999') ? -1 : 1)));
-    body = section(`${docs.length} văn bản`, (f === 'done' ? docs.slice(0, 100) : docs).map(f === 'done' ? docRow : docItem), { count: false, empty: 'Không có văn bản nào.' });
+    body = section(`${docs.length} văn bản`, (f === 'done' ? docs.slice(0, 100) : docs).map(f === 'done' ? (d) => docRow(d, DIFF[d.id]) : docItem), { count: false, empty: 'Không có văn bản nào.' });
   }
   const n = (k) => all.filter(pick[k]).length;
   return html`
     <header class="page-head"><h1>Văn bản</h1><div class="filters" style="margin:0"><button class="btn btn-ghost" data-new="van_ban">＋ Văn bản</button></div></header>
     <div class="seg doc-tabs">${[['open', 'Cần làm'], ['track', 'Theo dõi'], ['info', 'Để biết'], ['done', 'Xong']].map(([k, l]) => html`<button class="${f === k ? 'on' : ''}" data-doc-filter="${k}">${l}${k !== 'done' && n(k) ? html` <small>${n(k)}</small>` : ''}</button>`)}</div>
-    ${f === 'open' ? html`<p class="hint">Văn bản là đầu vào; việc là hành động. Xếp lĩnh vực cho từng văn bản (chạm gợi ý ✓). Văn bản nhiều bước → mở văn bản, chọn “Thành dự án”.</p>` : ''}
+    ${f === 'open' ? html`<p class="hint">Xếp lĩnh vực cho từng văn bản (chạm gợi ý ✓). Văn bản nhiều bước: mở ra, chọn “Thành dự án”.</p>` : ''}
     ${body}`;
 }
 
@@ -577,7 +595,7 @@ export function moreView() {
   return html`<header class="page-head"><h1>Thêm</h1></header>
     ${pinned.length ? html`<h4 class="ios-g">Hay dùng</h4><ul class="ios-list">${pinned.map(row)}</ul>` : html`<p class="hint">Chạm ☆ cạnh mục hay dùng để ghim lên đầu (tối đa ${GHIM_MAX} mục).</p>`}
     ${groups.map(([g, rows]) => html`<h4 class="ios-g">${g}</h4><ul class="ios-list">${rows.filter((r) => !ghim.includes(r[0])).map(row)}</ul>`)}
-    <p class="hint center">Dự án, lĩnh vực và chuyến đi nằm trong Bản đồ PARA; sự kiện nằm trong Lịch; địa điểm nằm trong Hành trình.</p>`;
+    ${pinned.length ? html`<p class="hint center">Chạm ★ để bỏ ghim · tối đa ${GHIM_MAX} mục.</p>` : ''}`;
 }
 
 /** Danh bạ: Người liên hệ (gắn vào việc) + Đơn vị (47 đơn vị trực thuộc, dùng để theo dõi đơn vị gửi văn bản). */

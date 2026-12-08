@@ -172,7 +172,9 @@ function openFailed() {
 
 // ---------------- Sự kiện giao diện ----------------
 document.addEventListener('click', async (e) => {
-  const tip = e.target.closest('[data-ask-go],[data-ask-tip-off]');
+  const hint = e.target.closest?.('main .hint');
+  if (hint && !e.target.closest('a,button,input,select,label') && (hint.scrollHeight > hint.clientHeight + 2 || hint.classList.contains('open'))) { hint.classList.toggle('open'); return; }
+  const tip =e.target.closest('[data-ask-go],[data-ask-tip-off]');
   if (tip) {
     if (tip.matches('[data-ask-tip-off]')) { localStorage.setItem('bnth.askTip', today()); tip.closest('.ask-tip')?.remove(); return; }
     searchQ = tip.dataset.askGo; location.hash = '#/tim'; return;
@@ -384,7 +386,7 @@ main.addEventListener('touchend', () => {
   row.classList.remove('swipe-done', 'swipe-open');
   if (locked !== 'x') return;
   if (row.dataset.ib) { if (dx > 70) ibAction('noi', row.dataset.ib); else if (dx < -70) ibAction('#3_Archive', row.dataset.ib); return; }
-  if (row.dataset.ibv) { if (dx > 70) ibAction('noiv', row.dataset.ibv); else if (dx < -70) openTaskActions(row.dataset.ibv, (x) => openRecord('viec', x)); return; }
+  if (row.dataset.ibv) { if (dx > 70) ibAction('noiv', row.dataset.ibv); else if (dx < -70) ibAction('morev', row.dataset.ibv); return; }
   const id = row.dataset.open?.split('/')[1] || row.querySelector('[data-toggle-task]')?.dataset.toggleTask;
   if (dx > 70) row.querySelector('[data-toggle-task]')?.click();
   else if (dx < -70 && id) openTaskActions(id, (x) => openRecord('viec', x)); // vuốt trái: thao tác nhanh

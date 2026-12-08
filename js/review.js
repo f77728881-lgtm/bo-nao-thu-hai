@@ -256,7 +256,8 @@ export function closeDayCard() {
   const mine = entryFor(today());
   const hour = new Date(Date.now() + 7 * 3600e3).getUTCHours();
   if (mine?.hoan_thanh) return html`<p class="hint center">🌙 Đã tổng kết hôm nay ${moodEmoji(mine.tam_trang)} · <button class="link" data-review>xem lại</button></p>`;
-  return html`<button class="review-cta ${hour >= 17 ? '' : 'quiet'}" data-review>${icon('moon')}<span><b>Khép lại ngày hôm nay</b><small>5 phút: cảm xúc · việc đã xong · chốt việc dở · ưu tiên ngày mai</small></span></button>`;
+  if (hour < 18) return html`<button class="review-mini" data-review>${icon('moon')} Khép lại ngày <small>· nổi bật sau 18:00</small></button>`; // ban ngày: một dòng mờ
+  return html`<button class="review-cta" data-review>${icon('moon')}<span><b>Khép lại ngày hôm nay</b><small>5 phút: cảm xúc · việc đã xong · chốt việc dở · ưu tiên ngày mai</small></span></button>`;
 }
 
 export function todayReviewCards() {

@@ -32,14 +32,12 @@ export function inboxCard() {
     <div class="row-main"><button class="ib-t" data-open="viec/${v.id}">◻️ ${v.ten}</button>
       <div class="ib-acts">
         <button class="chip" data-ib-act="noiv|${v.id}">📁 Dự án / lĩnh vực</button>
-        <button class="chip" data-qa-task="${v.id}|0">Hôm nay</button><button class="chip" data-qa-task="${v.id}|1">Mai</button>
-        <button class="chip" data-qa-task="${v.id}|done">✓ Xong</button>
-        <button class="chip ib-arch" data-ib-act="archv|${v.id}">Bỏ</button>
+        <button class="chip ib-more" data-ib-act="morev|${v.id}" aria-label="Thao tác khác: đặt hạn, xong, bỏ" title="Đặt hạn · Xong · Bỏ">⋯</button>
       </div></div></li>`;
   const shown = [...notes.slice(0, 6).map(noteRow), ...tasks.slice(0, Math.max(0, 6 - Math.min(notes.length, 6))).map(taskRow)];
   return html`<section class="card inbox-now">
     <h3 class="card-title">📥 Cần xếp <span class="count">${total}</span></h3>
-    <p class="hint">Mỗi mục trả lời một câu: dùng cho đâu? Xếp xong là biến mất. Điện thoại: vuốt phải để chọn chỗ, vuốt trái để lưu trữ / thao tác nhanh.</p>
+    <p class="hint">Xếp xong là biến mất · vuốt phải: chọn chỗ, vuốt trái: thao tác khác.</p>
     <ul class="list">${shown}</ul>
     ${total > shown.length ? html`<p class="more-link">Còn ${total - shown.length} mục: <a href="#/ghi-chu" data-open-inbox>ghi chú</a>${tasks.length ? html` · <a href="#/viec" data-rm-goto="loose">việc chưa xếp</a>` : ''}</p>` : ''}
   </section>`;
@@ -144,6 +142,7 @@ export function ibAction(act, id) {
   if (act === 'viec') return thanhViec(id);
   if (act === 'noiv') return xepViec(id);
   if (act === 'archv') return luuTru('viec', id);
+  if (act === 'morev') return openTaskActions(id, (x) => document.dispatchEvent(new CustomEvent('bnth-open', { detail: 'viec/' + x })), { archive: () => luuTru('viec', id) });
   if (act === 'arch' || act === '#3_Archive') return luuTru('ghi_chu', id);
 }
 

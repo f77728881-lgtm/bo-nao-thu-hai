@@ -3,6 +3,7 @@ import { html, raw, esc, whenLabel, dayOf, today } from './util.js';
 import * as store from './store.js';
 import { icon, iconHtml } from './icons.js';
 import { tenLap } from './laplai.js';
+import { butPheList } from './md.js';
 
 export const TABLE_META = {
   viec: { icon: '✅', ic: 'task', label: 'Việc', plural: 'Việc' },
@@ -157,7 +158,13 @@ export function taskRow(v, { showArea = true } = {}) {
   </li>`;
 }
 
-export function docRow(d) {
+export function butPheHtml(text) {
+  return html`<ol class="bp-list">${butPheList(text).map((b) => html`<li class="${b.y.length ? 'has-y' : ''}">
+    <div class="bp-h">${b.ai ? html`<b>${b.ai}</b>` : ''}${b.ngay ? html`<time>${b.gio ? b.gio + ' · ' : ''}${b.ngay}</time>` : ''}</div>
+    ${b.y.length ? html`<p>${b.y.join(' ')}</p>` : html`<p class="bp-none">Chuyển tiếp, không ghi ý kiến</p>`}</li>`)}</ol>`;
+}
+
+export function docRow(d, diff = '') {
   const done = d.trang_thai === 'Xong';
   let prog = '';
   if (d.yeu_cau_dv_gui) {
@@ -172,6 +179,7 @@ export function docRow(d) {
     <div class="doc-icon">${icon('doc')}</div>
     <div class="row-main">
       <div class="row-title"><b>${d.so_hieu}</b>${d.trich_yeu ? html` · ${d.trich_yeu}` : ''}</div>
+      ${diff ? html`<div class="doc-diff">≠ ${diff}</div>` : ''}
       <div class="row-meta">
         ${d.han_xu_ly ? html`<span class="due ${dueClass(d.han_xu_ly, done)}">Hạn ${whenLabel(d.han_xu_ly, { overdue: !done })}</span>` : ''}
         ${d.vai_tro ? html`<span class="tag ${d.vai_tro === 'Chủ trì' ? 'tag-lead' : ''}">${d.vai_tro}</span>` : ''}

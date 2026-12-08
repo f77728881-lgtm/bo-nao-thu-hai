@@ -31,6 +31,12 @@ function saveVals(id, vals) {
   localStorage.setItem(LAST, JSON.stringify(all));
 }
 
+/** Xem trước gọn của prompt: {{chủ đề|mặc định}} → [chủ đề], bỏ ký hiệu thừa, gộp khoảng trắng. */
+export function promptPlain(text) {
+  return String(text || '').replace(VAR_RE, (_, name) => `[${name.trim()}]`)
+    .replace(/[#>*_`|]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 /** Phần hiển thị riêng của thẻ prompt (biến + nút Dùng). */
 export function promptCardExtra(n) {
   const vars = promptVars(n.noi_dung);

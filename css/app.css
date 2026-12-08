@@ -1585,3 +1585,72 @@ body.dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; 
 .ne-fmt button.on { background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary); }
 .ic-sun { color: #ff9f0a; } .ic-rain { color: #0a84ff; } .ic-heart { color: #ff375f; } .ic-star { color: #ffb800; }
 .ic-m1 { color: #ff453a; } .ic-m2 { color: #ff9f0a; } .ic-m3 { color: var(--muted); } .ic-m4 { color: #30b0c7; } .ic-m5 { color: #30d158; }
+
+/* =====================================================================
+   Diện mạo "Lưới điện" (mặc định): bảng điều độ ban đêm.
+   Phông: Bricolage Grotesque (tiêu đề, 800) · IBM Plex Sans (chữ) · IBM Plex Mono (con số).
+   Màu: xanh than + lưới ô mờ; hổ phách = cần làm/nút chính; xanh ngọc = xong; đỏ san hô = quá hạn.
+   ===================================================================== */
+html[data-skin="luoi"] {
+  --bg: #EEF2F7; --surface: #FFFFFF; --surface-2: #E7EDF5; --text: #0B1626; --muted: #5A6B82; --line: #D5DEE9;
+  --primary: #F0A020; --accent: #9A5B00; --primary-ink: #1F1300; --primary-soft: #FFF1D6;
+  --green: #0E9F8F; --green-bg: #DDF5F1; --red: #E04F3F; --red-bg: #FDE7E3; --yellow: #B87400; --yellow-bg: #FFF1D6;
+  --grid: rgba(11, 22, 38, .055);
+  --f-display: 'Bricolage Grotesque', 'IBM Plex Sans', sans-serif; --f-text: 'IBM Plex Sans', -apple-system, sans-serif; --f-num: 'IBM Plex Mono', ui-monospace, monospace;
+  --radius: 14px; --shadow: 0 1px 0 rgba(11, 22, 38, .04);
+}
+html[data-skin="luoi"][data-theme="dark"] {
+  --bg: #0B1626; --surface: #12223A; --surface-2: #1A2D48; --text: #E6EEF8; --muted: #8BA0BB; --line: #22385A;
+  --primary: #FFB547; --accent: #FFC86B; --primary-ink: #2A1A00; --primary-soft: #3A2A10;
+  --green: #2EC4B6; --green-bg: #12363A; --red: #FF7A6B; --red-bg: #3A1D22; --yellow: #FFB547; --yellow-bg: #3A2A10;
+  --grid: rgba(255, 255, 255, .035); --shadow: none;
+}
+html[data-skin="luoi"] body {
+  font-family: var(--f-text); font-weight: 400; letter-spacing: -.005em;
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px; background-attachment: fixed;
+}
+html[data-skin="luoi"] button, html[data-skin="luoi"] input, html[data-skin="luoi"] select, html[data-skin="luoi"] textarea { font-family: inherit; }
+
+/* Chữ: một phông cá tính, dùng dứt khoát; chênh lệch lớn về cỡ và độ đậm */
+html[data-skin="luoi"] .tt-hello { font-family: var(--f-display); font-weight: 800; font-size: clamp(2.3rem, 6vw, 3.1rem); line-height: .95; letter-spacing: -.045em; }
+html[data-skin="luoi"] .page-head h1 { font-family: var(--f-display); font-weight: 800; font-size: clamp(2rem, 5vw, 2.6rem); letter-spacing: -.04em; line-height: 1; }
+html[data-skin="luoi"] .card-title, html[data-skin="luoi"] .sheet-head h2, html[data-skin="luoi"] .section h2, html[data-skin="luoi"] .ios-g { font-family: var(--f-display); font-weight: 700; letter-spacing: -.02em; }
+html[data-skin="luoi"] .ios-g { font-weight: 600; text-transform: none; font-size: .78rem; letter-spacing: .02em; color: var(--muted); }
+html[data-skin="luoi"] .hint, html[data-skin="luoi"] .row-meta, html[data-skin="luoi"] .row-sub, html[data-skin="luoi"] small { font-weight: 300; }
+/* Con số thẳng cột như bảng điều độ */
+html[data-skin="luoi"] .stat b, html[data-skin="luoi"] .ev-time, html[data-skin="luoi"] .due, html[data-skin="luoi"] .hr-kpi b, html[data-skin="luoi"] .count,
+html[data-skin="luoi"] .nav-n, html[data-skin="luoi"] .tt-temp, html[data-skin="luoi"] .tc-big, html[data-skin="luoi"] kbd { font-family: var(--f-num); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+html[data-skin="luoi"] .stat b { font-weight: 500; font-size: 1.9rem; }
+
+/* Bề mặt: thẻ phẳng viền mảnh, như ô trên bảng điều khiển */
+html[data-skin="luoi"] .card, html[data-skin="luoi"] .section, html[data-skin="luoi"] .stat, html[data-skin="luoi"] .ios-list, html[data-skin="luoi"] .trip {
+  border: 1px solid var(--line); box-shadow: var(--shadow);
+}
+html[data-skin="luoi"] .topbar { background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom-color: var(--line); }
+html[data-skin="luoi"] .nav { background: color-mix(in srgb, var(--bg) 90%, var(--surface)); }
+html[data-skin="luoi"] .nav a.on { background: var(--primary); color: var(--primary-ink); }
+html[data-skin="luoi"] .nav a.on span { color: var(--primary-ink); }
+html[data-skin="luoi"] .btn-primary, html[data-skin="luoi"] .fab, html[data-skin="luoi"] .top-add { background: var(--primary); color: var(--primary-ink); }
+html[data-skin="luoi"] a { color: var(--accent); }
+html[data-skin="luoi"] .seg button.on, html[data-skin="luoi"] main .seg a.on { background: var(--surface); color: var(--text); }
+/* Trạng thái: việc cần làm viền hổ phách, xong xanh ngọc, quá hạn đỏ san hô */
+html[data-skin="luoi"] .check { border-color: var(--primary); }
+html[data-skin="luoi"] .row.task.is-done .check, html[data-skin="luoi"] .rm-row.done .rm-check { background: var(--green); border-color: var(--green); }
+html[data-skin="luoi"] .stat-red b { color: var(--red); } html[data-skin="luoi"] .stat-green b { color: var(--green); }
+html[data-skin="luoi"] .inbox-now { border-color: color-mix(in srgb, var(--primary) 60%, transparent); }
+
+/* Một khoảnh khắc chuyển động: mở app, các ô "bật đèn" lần lượt như trạm đóng mạch */
+@keyframes bnth-power-on {
+  0% { opacity: 0; transform: translateY(8px); filter: brightness(.55) saturate(.6); }
+  60% { opacity: 1; filter: brightness(1.12) saturate(1.1); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+html[data-skin="luoi"] body.boot .today-top, html[data-skin="luoi"] body.boot .today .tw { animation: bnth-power-on .55s cubic-bezier(.2, .7, .2, 1) both; }
+html[data-skin="luoi"] body.boot .today-main .tw:nth-child(1) { animation-delay: .08s; } html[data-skin="luoi"] body.boot .today-main .tw:nth-child(2) { animation-delay: .16s; }
+html[data-skin="luoi"] body.boot .today-main .tw:nth-child(3) { animation-delay: .24s; } html[data-skin="luoi"] body.boot .today-main .tw:nth-child(4) { animation-delay: .32s; }
+html[data-skin="luoi"] body.boot .today-main .tw:nth-child(n+5) { animation-delay: .4s; }
+html[data-skin="luoi"] body.boot .today-rail .tw:nth-child(1) { animation-delay: .2s; } html[data-skin="luoi"] body.boot .today-rail .tw:nth-child(2) { animation-delay: .3s; }
+html[data-skin="luoi"] body.boot .today-rail .tw:nth-child(n+3) { animation-delay: .4s; }
+@media (prefers-reduced-motion: reduce) { html[data-skin="luoi"] body.boot * { animation: none !important; } }

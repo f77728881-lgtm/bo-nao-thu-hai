@@ -12,7 +12,7 @@ export const ACCENTS = [
   ['ios', 'Xanh iOS', '#007aff'], ['teal', 'Xanh ngọc', '#0d9488'], ['blue', 'Xanh dương', '#2563eb'], ['violet', 'Tím', '#7c3aed'],
   ['orange', 'Cam đất', '#ea580c'], ['rose', 'Hồng', '#e11d48'], ['navy', 'Xanh than', '#1d3557']
 ];
-const DEFAULTS = { theme: 'auto', size: 'm', accent: 'ios' };
+const DEFAULTS = { theme: 'auto', size: 'm', accent: 'ios', skin: 'luoi' };
 // Một lần: chuyển màu nhấn mặc định cũ (xanh ngọc) sang giao diện iOS.
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (!localStorage.getItem('bnth.ios1')) { if (o.accent === 'teal') { o.accent = 'ios'; localStorage.setItem(KEY, JSON.stringify(o)); } localStorage.setItem('bnth.ios1', '1'); } } catch (e) { /* bỏ qua */ }
 
@@ -29,6 +29,7 @@ export function applyPrefs(p = prefs()) {
   root.dataset.theme = dark ? 'dark' : 'light';
   root.dataset.size = p.size;
   root.dataset.accent = p.accent;
+  root.dataset.skin = p.skin || 'luoi';
   const bg = getComputedStyle(root).getPropertyValue('--bg').trim() || (dark ? '#0f141b' : '#f5f6f8');
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.content = bg; });
 }
@@ -119,6 +120,8 @@ export function settingsView() {
     <header class="page-head"><h1>Cài đặt</h1></header>
     <div class="grid">
       <section class="card settings">
+        <h3 class="card-title">${icon('palette')} Diện mạo</h3>
+        <div class="opts">${opt('skin', 'luoi', 'Lưới điện')}${opt('skin', 'ios', 'iOS cổ điển')}</div>
         <h3 class="card-title">${icon('sun')} Giao diện</h3>
         <div class="opts">${opt('theme', 'light', 'Sáng')}${opt('theme', 'dark', 'Tối')}${opt('theme', 'auto', 'Theo máy')}</div>
         <h3 class="card-title">${icon('type')} Cỡ chữ</h3>

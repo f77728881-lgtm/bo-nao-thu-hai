@@ -395,6 +395,8 @@ async function start() {
   applyPrefs();
   captureShare(); // nội dung chia sẻ từ app khác (Zalo, tin nhắn…)
   if (isDemo()) document.body.classList.add('demo');
+  // Lần mở app: các ô Hôm nay "bật đèn" lần lượt (chỉ một lần mỗi lần mở).
+  document.body.classList.add('boot'); setTimeout(() => document.body.classList.remove('boot'), 1800);
   Auth.load();
   await store.init();
   const rerender = debounce(() => {

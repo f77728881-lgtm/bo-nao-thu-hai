@@ -1,6 +1,7 @@
 // Khung app: điều hướng, thanh tab, nhập nhanh, đồng bộ định kỳ.
 import { bindGg } from './hoso.js';
 import { vanKhanView, bindVanKhan } from './vankhan.js';
+import { openEventView } from './eventview.js';
 import { isLocked, lockView, bindLock } from './lock.js';
 import { micButton } from './voice.js';
 import './emojicon.js';
@@ -389,7 +390,7 @@ function openTarget(target, fromSheet, isBack = false) {
   const [table, id] = target.split('/');
   if (!isBack) { if (fromSheet && curOpen && curOpen !== target) backStack.push(curOpen); else if (!fromSheet) backStack = []; }
   curOpen = target;
-  if (table === 'ban_tin') openBanTin(id); else if (table === 'ghi_chu') openNote(id); else if (table === 'sach') openBook(id); else if (table === 'chuyen_di') openTrip(id); else if (table === 'nguoi') openPerson(id); else if (table === 'lo_trinh') openProgram(id); else if (table === 'buoi_hoc') openSession(id); else openRecord(table, id);
+  if (table === 'ban_tin') openBanTin(id); else if (table === 'ghi_chu') openNote(id); else if (table === 'sach') openBook(id); else if (table === 'chuyen_di') openTrip(id); else if (table === 'nguoi') openPerson(id); else if (table === 'lo_trinh') openProgram(id); else if (table === 'buoi_hoc') openSession(id); else if (table === 'su_kien' && !fromSheet) openEventView(id); else openRecord(table, id);
   const head = [...document.querySelectorAll('.sheet-wrap:not(.closing) .sheet-head')].pop();
   if (head && backStack.length && !head.querySelector('[data-back]')) {
     const b = document.createElement('button');

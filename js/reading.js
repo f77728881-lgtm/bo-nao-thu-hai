@@ -342,35 +342,41 @@ function weekChart(goalMin) {
 // ---------------- Kệ sách: trưng bày sách đã đọc ----------------
 const SPINE = ['#8c3b2f', '#2f5d50', '#2c4a7a', '#7a5a2c', '#5b3a6e', '#3d6b2f', '#9a6a1f', '#6b2f4a', '#24566b', '#4a4a4a'];
 const hashOf = (t) => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
-function spine(b) {
+function cover(b, extra = '') {
   const h = hashOf(b.id + b.ten);
-  const pages = Number(b.so_trang) || 250;
-  const w = Math.max(22, Math.min(44, Math.round(pages / 12)));
-  const ht = 96 + (h % 5) * 7;
   const tip = [b.ten, b.tac_gia, b.xong_ngay ? 'xong ' + fmtDate(b.xong_ngay, true) : '', stars(b.danh_gia)].filter(Boolean).join(' · ');
-  if (b.anh_bia) return html`<button type="button" class="ks-face" data-book="${b.id}" title="${tip}" aria-label="${tip}"><img src="${coverSrc(b)}" alt="" loading="lazy">${Number(b.danh_gia) >= 5 ? html`<i class="ks-star">★</i>` : ''}</button>`;
-  return html`<button type="button" class="ks-spine" data-book="${b.id}" title="${tip}" aria-label="${tip}" style="width:${w}px;height:${ht}px;background:${SPINE[h % SPINE.length]}">
-    <span>${b.ten}</span>${Number(b.danh_gia) >= 5 ? html`<i class="ks-star">★</i>` : ''}</button>`;
+  const star = Number(b.danh_gia) >= 5 ? html`<i class="ks-star" aria-hidden="true">★</i>` : '';
+  const face = b.anh_bia ? html`<img src="${coverSrc(b)}" alt="" loading="lazy">`
+    : html`<span class="ks-gen" style="--c:${SPINE[h % SPINE.length]}"><b>${b.ten}</b>${b.tac_gia ? html`<small>${b.tac_gia}</small>` : ''}</span>`;
+  return html`<button type="button" class="ks-book ${extra}" data-book="${b.id}" title="${tip}" aria-label="${tip}">${face}${star}${extra ? html`<em class="ks-tag">Đang đọc</em>` : ''}</button>`;
 }
-const slot = (x) => html`<span class="ks-slot">${x}</span>`;
+const slot = (x) => html`<div class="ks-cell">${x}</div>`;
+// Ô gỗ trống cho đủ tầng: 3 cuốn/tầng trên điện thoại, 6 cuốn/tầng trên màn rộng.
+function pads(n) {
+  const p3 = (3 - (n % 3)) % 3, p6 = (6 - (n % 6)) % 6;
+  return Array.from({ length: n ? p6 : 3 }, (_, i) => html`<div class="ks-cell ks-pad ${n && i >= p3 ? 'ks-wide' : ''}"></div>`);
+}
 function bookshelf(y, goalN, doneY) {
-  const all = store.all('sach').filter((b) => b.trang_thai === 'Đã đọc').sort((a, b) => ((a.xong_ngay || '') < (b.xong_ngay || '') ? -1 : 1));
-  const thisYear = doneY.slice().sort((a, b) => ((a.xong_ngay || '') < (b.xong_ngay || '') ? -1 : 1));
-  const older = all.filter((b) => !thisYear.includes(b));
+  const byDone = (a, b) => ((a.xong_ngay || '') < (b.xong_ngay || '') ? 1 : -1); // mới đọc xong đứng đầu kệ
+  const all = store.all('sach').filter((b) => b.trang_thai === 'Đã đọc');
+  const thisYear = doneY.slice().sort(byDone);
+  const older = all.filter((b) => !thisYear.includes(b)).sort(byDone);
   const left = Math.max(0, goalN - thisYear.length);
-  const ghosts = Math.min(left, 24);
-  const reading = store.all('sach').filter((b) => b.trang_thai === 'Đang đọc');
+  const reading = store.all('sach').filter((b) => b.trang_thai === 'Đang đọc').slice(0, 2);
+  const shown = [...reading, ...thisYear];
+  // Ô trống cho đủ hàng 3, tối đa một hàng rưỡi chỗ trống để kệ không quá dài.
+  const ghosts = Math.min(left, Math.max(0, 6 - (shown.length % 3 ? shown.length % 3 : 3)) || 3);
   return html`<section class="ks" aria-label="Kệ sách đã đọc">
     <div class="ks-plaque"><b>Kệ sách</b><span>${all.length} cuốn đã đọc · năm ${y}: ${thisYear.length}/${goalN}</span></div>
-    <div class="ks-rows">
-      ${thisYear.map((b) => slot(spine(b)))}
-      ${reading.slice(0, 2).map((b) => slot(html`<button type="button" class="ks-spine ks-reading" data-book="${b.id}" title="Đang đọc: ${b.ten}" style="width:30px;height:104px;background:${SPINE[hashOf(b.id + b.ten) % SPINE.length]}"><span>${b.ten}</span></button>`))}
-      ${Array.from({ length: ghosts }, (_, i) => slot(html`<span class="ks-ghost" aria-hidden="true">${i === 0 ? '＋' : ''}</span>`))}
-      ${!thisYear.length && !reading.length && !ghosts ? html`<span class="ks-empty">Đọc xong cuốn đầu tiên để đặt lên kệ.</span>` : ''}
+    <div class="ks-wall">
+      ${reading.map((b) => slot(cover(b, 'ks-now')))}
+      ${thisYear.map((b) => slot(cover(b)))}
+      ${Array.from({ length: left ? ghosts : 0 }, (_, i) => slot(html`<span class="ks-ghost" aria-hidden="true">${i === 0 ? html`<b>＋</b><small>còn ${left} cuốn</small>` : ''}</span>`))}
+      ${pads(shown.length + (left ? ghosts : 0))}
     </div>
-    <p class="ks-cap">${left ? `Còn ${left} chỗ trống trên kệ năm ${y}${thisYear.length ? '' : ': cuốn đầu tiên sẽ đứng ở đây'}.` : `Đủ ${goalN} cuốn của năm ${y}. Kệ đầy rồi 🎉`}</p>
+    <p class="ks-cap">${left ? `Còn ${left} chỗ trống trên kệ năm ${y}${thisYear.length ? '' : ': cuốn đầu tiên đọc xong sẽ đứng ở đây'}.` : `Đủ ${goalN} cuốn của năm ${y}. Kệ đầy rồi 🎉`}</p>
     ${older.length ? html`<button type="button" class="btn btn-ghost ks-more" data-ks-all>${shelfAll ? 'Ẩn các năm trước' : `Xem kệ các năm trước (${older.length} cuốn)`}</button>
-      ${shelfAll ? html`<div class="ks-rows">${older.map((b) => slot(spine(b)))}</div>` : ''}` : ''}
+      ${shelfAll ? html`<div class="ks-wall">${older.map((b) => slot(cover(b)))}${pads(older.length)}</div>` : ''}` : ''}
   </section>`;
 }
 

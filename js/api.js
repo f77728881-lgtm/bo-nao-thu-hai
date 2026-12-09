@@ -109,7 +109,7 @@ export async function call(action, payload = {}) {
   let res, j;
   // Giới hạn thời gian: máy chủ không trả lời thì báo lỗi thay vì treo "Đang đồng bộ…" mãi.
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), action === 'sync' ? 45000 : 30000);
+  const timer = setTimeout(() => ctrl.abort(), action === 'sync' ? 45000 : action === 'danh_ba_google' ? 90000 : 30000);
   try {
     res = await fetch(CONFIG.API_URL, {
       method: 'POST',

@@ -193,7 +193,7 @@ async function saveContact(x) {
 export function ggSection(q) {
   q = String(q || '').trim();
   if (q.length < 3) return '';
-  return html`<section class="gg" data-gg-q="${q}"><h4 class="ios-g">${icon('user')} Danh bạ Google</h4><div class="gg-body"><p class="hint">Đang tra danh bạ…</p></div></section>`;
+  return html`<section class="gg" data-gg-q="${q}"><h4 class="ios-g">${icon('user')} Danh bạ Google</h4><div class="gg-body"><p class="hint">Đang tra danh bạ… (lần đầu trong ngày có thể mất 20–40 giây)</p></div></section>`;
 }
 
 export function bindGg(root, openPerson) {

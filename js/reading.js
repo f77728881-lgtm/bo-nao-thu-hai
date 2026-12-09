@@ -15,6 +15,7 @@ const coverSrc = (b, big = false) => (!b.anh_bia ? '' : isPhotoId(b.anh_bia) ? (
 const MINS = [30, 45, 60];
 const ST = ['Đang đọc', 'Muốn đọc', 'Đã đọc', 'Bỏ dở'];
 let shelfTab = 'Đang đọc';
+let shelfAll = false; // kệ: chỉ năm nay hay mọi năm
 export const setShelfTab = (t) => { shelfTab = t; };
 
 const sessions = () => store.all('phien_doc');
@@ -338,6 +339,41 @@ function weekChart(goalMin) {
     <p class="row-meta">Tuần này <b>${sum}</b>/${target} phút · ${sum >= target ? 'đạt kế hoạch tuần 🎉' : `còn ${target - sum} phút`}</p>`;
 }
 
+// ---------------- Kệ sách: trưng bày sách đã đọc ----------------
+const SPINE = ['#8c3b2f', '#2f5d50', '#2c4a7a', '#7a5a2c', '#5b3a6e', '#3d6b2f', '#9a6a1f', '#6b2f4a', '#24566b', '#4a4a4a'];
+const hashOf = (t) => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+function spine(b) {
+  const h = hashOf(b.id + b.ten);
+  const pages = Number(b.so_trang) || 250;
+  const w = Math.max(22, Math.min(44, Math.round(pages / 12)));
+  const ht = 96 + (h % 5) * 7;
+  const tip = [b.ten, b.tac_gia, b.xong_ngay ? 'xong ' + fmtDate(b.xong_ngay, true) : '', stars(b.danh_gia)].filter(Boolean).join(' · ');
+  if (b.anh_bia) return html`<button type="button" class="ks-face" data-book="${b.id}" title="${tip}" aria-label="${tip}"><img src="${coverSrc(b)}" alt="" loading="lazy">${Number(b.danh_gia) >= 5 ? html`<i class="ks-star">★</i>` : ''}</button>`;
+  return html`<button type="button" class="ks-spine" data-book="${b.id}" title="${tip}" aria-label="${tip}" style="width:${w}px;height:${ht}px;background:${SPINE[h % SPINE.length]}">
+    <span>${b.ten}</span>${Number(b.danh_gia) >= 5 ? html`<i class="ks-star">★</i>` : ''}</button>`;
+}
+const slot = (x) => html`<span class="ks-slot">${x}</span>`;
+function bookshelf(y, goalN, doneY) {
+  const all = store.all('sach').filter((b) => b.trang_thai === 'Đã đọc').sort((a, b) => ((a.xong_ngay || '') < (b.xong_ngay || '') ? -1 : 1));
+  const thisYear = doneY.slice().sort((a, b) => ((a.xong_ngay || '') < (b.xong_ngay || '') ? -1 : 1));
+  const older = all.filter((b) => !thisYear.includes(b));
+  const left = Math.max(0, goalN - thisYear.length);
+  const ghosts = Math.min(left, 24);
+  const reading = store.all('sach').filter((b) => b.trang_thai === 'Đang đọc');
+  return html`<section class="ks" aria-label="Kệ sách đã đọc">
+    <div class="ks-plaque"><b>Kệ sách</b><span>${all.length} cuốn đã đọc · năm ${y}: ${thisYear.length}/${goalN}</span></div>
+    <div class="ks-rows">
+      ${thisYear.map((b) => slot(spine(b)))}
+      ${reading.slice(0, 2).map((b) => slot(html`<button type="button" class="ks-spine ks-reading" data-book="${b.id}" title="Đang đọc: ${b.ten}" style="width:30px;height:104px;background:${SPINE[hashOf(b.id + b.ten) % SPINE.length]}"><span>${b.ten}</span></button>`))}
+      ${Array.from({ length: ghosts }, (_, i) => slot(html`<span class="ks-ghost" aria-hidden="true">${i === 0 ? '＋' : ''}</span>`))}
+      ${!thisYear.length && !reading.length && !ghosts ? html`<span class="ks-empty">Đọc xong cuốn đầu tiên để đặt lên kệ.</span>` : ''}
+    </div>
+    <p class="ks-cap">${left ? `Còn ${left} chỗ trống trên kệ năm ${y}${thisYear.length ? '' : ': cuốn đầu tiên sẽ đứng ở đây'}.` : `Đủ ${goalN} cuốn của năm ${y}. Kệ đầy rồi 🎉`}</p>
+    ${older.length ? html`<button type="button" class="btn btn-ghost ks-more" data-ks-all>${shelfAll ? 'Ẩn các năm trước' : `Xem kệ các năm trước (${older.length} cuốn)`}</button>
+      ${shelfAll ? html`<div class="ks-rows">${older.map((b) => slot(spine(b)))}</div>` : ''}` : ''}
+  </section>`;
+}
+
 // ---------------- Màn Tủ sách ----------------
 export function shelfView() {
   const y = year();
@@ -366,6 +402,7 @@ export function shelfView() {
   return html`
     <header class="page-head"><h1>Tủ sách</h1>
       <div class="filters" style="margin:0"><button class="btn btn-ghost" data-read-goal>🎯 Mục tiêu</button><button class="btn" data-new="sach">＋ Sách</button></div></header>
+    ${bookshelf(y, goalN, doneY)}
     ${pendingPagesCard()}
     <section class="card rd-goal">
       <div class="rd-goal-top">
@@ -496,6 +533,7 @@ export function bindShelf(root, rerender) {
   root.querySelectorAll('[data-shelf-tab]').forEach((b) => b.addEventListener('click', () => { shelfTab = b.dataset.shelfTab; rerender(); }));
   root.querySelectorAll('[data-book]').forEach((c) => c.addEventListener('click', () => openBook(c.dataset.book)));
   root.querySelector('[data-read-goal]')?.addEventListener('click', openGoal);
+  root.querySelector('[data-ks-all]')?.addEventListener('click', () => { shelfAll = !shelfAll; rerender(); });
   root.querySelector('[data-rb-open]')?.addEventListener('click', () => toast('Thanh đếm giờ ở cuối màn hình'));
 }
 

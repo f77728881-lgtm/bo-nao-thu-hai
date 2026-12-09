@@ -1948,3 +1948,4 @@ html[data-skin="luoi"] .nav-plus { background: var(--primary); color: var(--prim
 .sr-fold[open] .sr-chev { transform: rotate(90deg); }
 .sr-fold > .list, .sr-fold > .hint { padding: 0 14px 12px; margin: 0; }
 .gg[hidden] { display: none !important; }
+.pf-acts .pf-delbtn { color: var(--danger, #ef4444); margin-left: auto; }

@@ -128,7 +128,7 @@ function ggCard(x, i) {
   const pt = phongThuy(x);
   const local = findLocal(x);
   const b = parseBirth(x.ngay_sinh);
-  const priv = x.cccd || (x.dia_chi || []).length || (x.them || []).length || x.ghi_chu;
+  const priv = maNs(x) || x.cccd || (x.dia_chi || []).length || (x.them || []).length || x.ghi_chu;
   return html`<article class="gg-card">
     <div class="gg-top"><span class="pp-av av-blue">${(String(x.ten).trim().split(/\s+/).pop() || '?').charAt(0).toUpperCase()}</span>
       <div class="gg-main"><b>${x.ten}</b><small>${[x.chuc_vu, x.don_vi, x.cong_ty].filter(Boolean).join(' · ')}</small>
@@ -148,9 +148,12 @@ function ggCard(x, i) {
   </article>`;
 }
 
+const maNs = (x) => x.ma_ns || (/^[\d\s.-]{5,}$/.test(String(x.ten_goi || '')) ? String(x.ten_goi).replace(/\s/g, '') : '');
+
 function privHtml(x) {
   return html`<dl class="ft">
     ${x.ngay_sinh ? html`<div class="ft-row"><dt>Ngày sinh</dt><dd>${/^\d{4}-/.test(x.ngay_sinh) ? fmtDate(x.ngay_sinh, true) : x.ngay_sinh.replace(/^--/, '')}</dd></div>` : ''}
+    ${maNs(x) ? html`<div class="ft-row"><dt>Số hiệu nhân sự</dt><dd>${maNs(x)}</dd></div>` : ''}
     ${x.cccd ? html`<div class="ft-row"><dt>CCCD</dt><dd>${x.cccd}</dd></div>` : ''}
     ${(x.dia_chi || []).map((a) => html`<div class="ft-row"><dt>Địa chỉ</dt><dd>${a}</dd></div>`)}
     ${(x.them || []).map((t) => html`<div class="ft-row"><dt>${t.k}</dt><dd>${t.v}</dd></div>`)}
@@ -182,7 +185,7 @@ export async function saveContact(x, extra = {}) {
     return local.id;
   }
   const rec = await store.createRec('nguoi', {
-    ten: x.ten, ten_goi: x.ten_goi || '', quan_he: extra.quan_he || (x.chuc_vu || (x.nhom || []).some((g) => /dong nghiep|cong ty|evn/.test(fold(g))) ? 'Đồng nghiệp' : 'Khác'),
+    ten: x.ten, ten_goi: '', quan_he: extra.quan_he || (x.chuc_vu || (x.nhom || []).some((g) => /dong nghiep|cong ty|evn/.test(fold(g))) ? 'Đồng nghiệp' : 'Khác'),
     chuc_vu: x.chuc_vu || '', don_vi: x.don_vi || '', dien_thoai: x.dien_thoai?.[0] || '', email: x.email?.[0] || '', gioi_tinh: x.gioi_tinh || '', ...birth
   });
   toast('Đã lưu ' + x.ten + ' vào Người quen', { kind: 'ok' });

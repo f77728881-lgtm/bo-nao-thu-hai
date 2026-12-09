@@ -103,7 +103,8 @@ export function openPerson(id) {
         <div><h3>${goi(p)}</h3>${p.ten_goi && p.ten_goi !== p.ten ? html`<small>${p.ten}</small>` : ''}
           <p>${[p.quan_he && p.quan_he !== 'Khác' ? p.quan_he : '', p.chuc_vu, p.don_vi, p.noi_o ? 'sống ở ' + p.noi_o : ''].filter(Boolean).join(' · ')}</p>${headExtra(p)}</div></div>
       <div class="pf-acts">${p.dien_thoai ? html`<a class="btn btn-ghost" href="tel:${p.dien_thoai}">${icon('phone')} Gọi</a><a class="btn btn-ghost" href="sms:${p.dien_thoai}">Nhắn</a>` : canPickContacts() ? html`<button type="button" class="btn btn-ghost" data-pf-contact>${icon('phone')} Lấy số từ danh bạ</button>` : ''}
-        <button type="button" class="btn btn-ghost" data-pf-edit>${icon('pen')} Sửa</button></div>
+        <button type="button" class="btn btn-ghost" data-pf-edit>${icon('pen')} Sửa</button>
+        <button type="button" class="btn btn-ghost pf-delbtn" data-pf-remove aria-label="Xóa người này">Xóa</button></div>
       ${(p.so_thich || []).length || (p.tinh_cach || []).length ? html`<div class="pf-tags">${(p.so_thich || []).map((t) => html`<span class="tag tag-like">${t}</span>`)}${(p.tinh_cach || []).map((t) => html`<span class="tag">${t}</span>`)}</div>` : html`<p class="hint">Chưa ghi sở thích, tính cách: bấm Sửa.</p>`}
       ${boss ? bossSections(p) : ''}
       <h4 class="ios-g">Người thân & quan hệ</h4>
@@ -129,6 +130,7 @@ export function openPerson(id) {
     box.querySelectorAll('[data-pf-unrel]').forEach((b) => (b.onclick = async () => { await store.archive('quan_he', b.dataset.pfUnrel).catch(errorToast); draw(); }));
     box.querySelectorAll('[data-pf-del]').forEach((b) => (b.onclick = async () => { const gid = b.dataset.pfDel; await store.archive('ghi_nho', gid).catch(errorToast); toast('Đã xóa (lưu trữ)', { actionLabel: 'Hoàn tác', onAction: () => store.restore('ghi_nho', gid).then(draw) }); draw(); }));
     box.querySelector('[data-pf-link]').onclick = () => linkSheet(id, draw);
+    box.querySelector('[data-pf-remove]').onclick = () => removePerson(id);
     box.querySelectorAll('[data-pf-hint]').forEach((b) => (b.onclick = () => { const h = hints[+b.dataset.pfHint]; if (h) linkSheet(id, draw, h); }));
     bindBoss(box, store.get('nguoi', id) || n, draw);
     const fi = box.querySelector('.pf-add input[type=file]');
@@ -145,6 +147,21 @@ export function openPerson(id) {
   draw();
   openSheet(box, { title: goi(n) });
   const unsub = store.subscribe(() => { if (!box.isConnected) return unsub(); if (!box.contains(document.activeElement)) draw(); });
+}
+
+/** Xóa người lưu nhầm: đưa vào lưu trữ cùng các liên kết quan hệ, quá trình công tác; ghi chú chỉ về riêng người này. Hoàn tác được. */
+async function removePerson(id) {
+  const p = store.get('nguoi', id); if (!p) return;
+  const rels = relsOf(id), qt = store.all('qua_trinh').filter((q) => q.nguoi_id === id);
+  const notes = notesOf(id).filter((g) => (g.nguoi_ids || []).length <= 1);
+  const extra = [rels.length ? rels.length + ' liên kết quan hệ' : '', qt.length ? qt.length + ' chặng công tác' : '', notes.length ? notes.length + ' ghi chú riêng' : ''].filter(Boolean).join(', ');
+  if (!confirm(`Xóa “${p.ten}” khỏi Người quen?${extra ? ' Kèm ' + extra + '.' : ''} Vẫn hoàn tác được ngay sau đó.`)) return;
+  const items = [['nguoi', id], ...rels.map((r) => ['quan_he', r.id]), ...qt.map((q) => ['qua_trinh', q.id]), ...notes.map((g) => ['ghi_nho', g.id])];
+  try {
+    for (const [t, x] of items) await store.archive(t, x);
+    closeSheet();
+    toast('Đã xóa ' + p.ten, { actionLabel: 'Hoàn tác', onAction: async () => { for (const [t, x] of items) await store.restore(t, x); toast('Đã khôi phục ' + p.ten, { kind: 'ok' }); } });
+  } catch (e) { errorToast(e); }
 }
 
 /** Nối hai người: "<A> là <…> của <B>" (chọn chiều bằng nút đảo). */

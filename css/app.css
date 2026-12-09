@@ -2038,3 +2038,12 @@ body.vk-reading { overflow: hidden; }
 .vk-today { border-left: 3px solid #8a1c1c; }
 .vk-sr .ios-ic.vk-ic { background: #8a1c1c; color: #e8cf8a; }
 :root[data-theme="dark"] .vk-g { color: var(--vk-dong2); }
+
+/* Lịch trên Hôm nay: hiện đủ tên (không cắt 2 dòng), chạm mở chi tiết */
+.today-grid .row.event .row-title { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.row.event .row-title { overflow-wrap: anywhere; }
+.gcal-sh-tags { margin: 0 0 4px; } .gcal-sh-tags:empty { display: none; }
+.gcal-sh-t { margin: 0 0 12px; font-size: 1.1rem; line-height: 1.45; overflow-wrap: anywhere; }
+.gcal-sh-dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0 0 14px; }
+.gcal-sh-dl dt { color: var(--muted); font-size: .85rem; } .gcal-sh-dl dd { margin: 0; overflow-wrap: anywhere; }
+.gcal-sh-dl .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: middle; }

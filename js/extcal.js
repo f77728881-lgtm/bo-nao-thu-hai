@@ -1,7 +1,7 @@
 // Sự kiện từ các lịch Google khác của bạn (chỉ đọc), hiện chung trên màn Lịch và Hôm nay.
 import { call } from './api.js';
 import { html } from './util.js';
-import { shortTitle } from './ui.js';
+import { shortTitle, openSheet } from './ui.js';
 
 const LS = 'bnth-gcal';
 const TTL = 5 * 60e3;
@@ -65,11 +65,35 @@ async function load(tu, den, key) {
 /** Làm mới khi người dùng bấm đồng bộ. */
 export function refresh() { cache.forEach((v) => { v.at = 0; }); emit(); }
 
+// Chạm một lịch Google: xem đủ tên, giờ, nơi ngay trong app (trên điện thoại tên dài bị cắt); nút mở Google Lịch ở trong.
+const shownEv = new Map();
+const vnDate = (ymd) => { const [y, m, d] = ymd.split('-'); return `${['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][new Date(ymd + 'T00:00:00Z').getUTCDay()]} ${d}/${m}/${y}`; };
+function openEv(e) {
+  const cal = calOf(e.lich_id);
+  const st = shortTitle(e.ten);
+  const when = e.ca_ngay ? `${vnDate(e.bat_dau.slice(0, 10))} · cả ngày` : `${vnDate(e.bat_dau.slice(0, 10))} · ${e.bat_dau.slice(11, 16)}${e.ket_thuc ? '–' + (e.ket_thuc.slice(0, 10) === e.bat_dau.slice(0, 10) ? '' : vnDate(e.ket_thuc.slice(0, 10)) + ' ') + e.ket_thuc.slice(11, 16) : ''}`;
+  const box = document.createElement('div');
+  box.className = 'gcal-sheet';
+  box.innerHTML = html`<p class="gcal-sh-tags">${st.tags.map((x) => html`<span class="tag tag-src ${x === 'P3' ? 'tag-p3' : ''}">${x}</span> `)}</p>
+    <h3 class="gcal-sh-t">${st.text}</h3>
+    <dl class="gcal-sh-dl"><dt>Thời gian</dt><dd>${when}</dd>
+      ${e.dia_diem ? html`<dt>Địa điểm</dt><dd>${e.dia_diem}</dd>` : ''}
+      <dt>Lịch</dt><dd><i class="dot" style="background:${cal.mau}"></i> ${cal.ten}</dd></dl>
+    <div class="form-actions">${e.dia_diem ? html`<a class="btn btn-ghost" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.dia_diem)}" target="_blank" rel="noopener">Chỉ đường</a>` : ''}<span class="spacer"></span><a class="btn btn-primary" href="${e.link || 'https://calendar.google.com'}" target="_blank" rel="noopener">Mở trong Google Lịch</a></div>`.__raw;
+  openSheet(box, { title: 'Chi tiết lịch' });
+}
+document.addEventListener('click', (ev) => {
+  const a = ev.target.closest('[data-gcal-ev]'); if (!a) return;
+  const e = shownEv.get(a.dataset.gcalEv); if (!e) return;
+  ev.preventDefault(); openEv(e);
+});
+
 export function gcalRow(e) {
   const cal = calOf(e.lich_id);
   const t = e.ca_ngay ? 'Cả ngày' : e.bat_dau.slice(11, 16) + (e.ket_thuc.slice(0, 10) === e.bat_dau.slice(0, 10) ? '–' + e.ket_thuc.slice(11, 16) : '');
+  shownEv.set(e.id + '|' + e.bat_dau, e);
   return html`<li class="row event gcal" style="--cal:${cal.mau}">
-    <a class="gcal-link" href="${e.link || 'https://calendar.google.com'}" target="_blank" rel="noopener">
+    <a class="gcal-link" href="${e.link || 'https://calendar.google.com'}" target="_blank" rel="noopener" data-gcal-ev="${e.id + '|' + e.bat_dau}">
       <div class="ev-time">${t}</div>
       <div class="row-main"><div class="row-title">${shortTitle(e.ten).tags.map((x) => html`<span class="tag tag-src ${x === 'P3' ? 'tag-p3' : ''}">${x}</span> `)}${shortTitle(e.ten).text}</div>
         <div class="row-meta"><span class="gcal-name"><i class="dot" style="background:${cal.mau}"></i>${cal.ten}</span>${e.dia_diem ? html`<span class="loc">📍 ${e.dia_diem}</span>` : ''}</div></div>

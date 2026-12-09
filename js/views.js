@@ -514,11 +514,10 @@ export function searchResults(q, rerender) {
   const hh = !locked && q && (!ans || (!HR_KINDS.includes(ans.kind) && ans.kind !== 'goi_y_quan')) ? hrHits(q, hr) : { qd: [], don_vi: [], ho_so: [] };
   const hrN = hh.qd.length + hh.don_vi.length + hh.ho_so.length;
   const card = !ans ? '' : hrLocked ? html`<section class="ans"><p>🔒 Số liệu Nhân sự đang khóa. <a href="#/nhan-su">Mở khóa</a> rồi tìm lại.</p></section>` : HR_KINDS.includes(ans.kind) ? answerHtml(ans) : lifeCard(ans);
-  return html`${card}
+  return html`${ggSection(q)}${card}
     ${q ? (hits.length || hrN ? html`${hrN ? hrHitsHtml(hh) : ''}<div class="grid">${Object.entries(groups).map(([t, recs]) => section(TABLE_META[t].plural, recs.map((r) => (t === 'viec' ? taskRow(r) : t === 'van_ban' ? docRow(r) : t === 'su_kien' ? eventRow(r) : genericRow(t, r)))))}</div>`
       : ans ? '' : html`<p class="empty big">Không thấy trong app kết quả cho “${q}”.</p>`)
       : askBook()}
-    ${ggSection(q)}
     ${q ? (hits.length || hrN || ans
       ? html`<p class="ask-ai-more"><button class="link" data-ask-open data-ask-q="${q}">✨ Chưa đúng ý? Hỏi AI câu này</button></p>`
       : html`<div class="ask-ai-cta"><button class="btn btn-primary" data-ask-open data-ask-q="${q}">✨ Hỏi AI: “${q.length > 40 ? q.slice(0, 40) + '…' : q}”</button><small>Claude đọc được dữ liệu app (tốn lượt); Gemini chỉ soạn thảo, kiến thức chung.</small></div>`) : ''}`;

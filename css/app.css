@@ -1927,3 +1927,7 @@ html[data-skin="luoi"] .nav-plus { background: var(--primary); color: var(--prim
 .gg-main .gg-pt { color: var(--accent, var(--primary)); }
 .gg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; } .gg-acts .ic { width: 14px; height: 14px; }
 .gg-more { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 6px; }
+
+.gg.gg-top { margin: 4px 0 18px; }
+.gg-rest { display: contents; } .gg-rest[hidden] { display: none; }
+.gg-morebtn { grid-column: 1 / -1; justify-self: start; }

@@ -193,7 +193,7 @@ async function saveContact(x) {
 export function ggSection(q) {
   q = String(q || '').trim();
   if (q.length < 3) return '';
-  return html`<section class="gg" data-gg-q="${q}"><h4 class="ios-g">${icon('user')} Danh bạ Google</h4><div class="gg-body"><p class="hint">Đang tra danh bạ… (lần đầu trong ngày có thể mất 20–40 giây)</p></div></section>`;
+  return html`<section class="gg gg-top" data-gg-q="${q}" hidden><h4 class="ios-g">${icon('user')} Danh bạ Google</h4><div class="gg-body"><p class="hint">Đang tra danh bạ…</p></div></section>`;
 }
 
 export function bindGg(root, openPerson) {
@@ -201,9 +201,13 @@ export function bindGg(root, openPerson) {
   const q = sec.dataset.ggQ;
   const body = sec.querySelector('.gg-body');
   const show = (r) => {
-    if (r.error) { body.innerHTML = html`<p class="hint">${r.error}</p>`.__raw; return; }
+    if (r.error) { sec.hidden = false; body.innerHTML = html`<p class="hint">${r.error}</p>`.__raw; return; }
     if (!r.items.length) { sec.hidden = true; return; }
-    body.innerHTML = html`${r.items.map(ggCard)}<p class="hint">Tra trực tiếp ${r.tong} liên hệ trong danh bạ Google${r.luc ? ', bản đọc lúc ' + r.luc.slice(11, 16) : ''}. Không lưu vào app.</p>`.__raw;
+    sec.hidden = false;
+    const more = r.items.length - 3;
+    body.innerHTML = html`${r.items.slice(0, 3).map(ggCard)}${more > 0 ? html`<div class="gg-rest" hidden>${r.items.slice(3).map((x, k) => ggCard(x, k + 3))}</div><button type="button" class="btn btn-ghost gg-morebtn" data-gg-more>Xem thêm ${more} người</button>` : ''}<p class="hint">Tra trực tiếp ${r.tong} liên hệ trong danh bạ Google${r.luc ? ', bản đọc lúc ' + r.luc.slice(11, 16) : ''}. Không lưu vào app.</p>`.__raw;
+    const mb = body.querySelector('[data-gg-more]');
+    if (mb) mb.onclick = () => { body.querySelector('.gg-rest').hidden = false; mb.remove(); };
     body.querySelectorAll('[data-gg-pt],[data-gg-priv]').forEach((bt) => (bt.onclick = () => {
       const i = +(bt.dataset.ggPt ?? bt.dataset.ggPriv), box = body.querySelector(`[data-gg-box="${i}"]`);
       const kind = bt.dataset.ggPt !== undefined ? 'pt' : 'priv';

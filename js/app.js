@@ -1,5 +1,6 @@
 // Khung app: điều hướng, thanh tab, nhập nhanh, đồng bộ định kỳ.
 import { bindGg } from './hoso.js';
+import { vanKhanView, bindVanKhan } from './vankhan.js';
 import { isLocked, lockView, bindLock } from './lock.js';
 import { micButton } from './voice.js';
 import './emojicon.js';
@@ -64,6 +65,7 @@ const ROUTES = {
   lich: () => V.calendarView(),
   tim: () => V.searchView(searchQ, render),
   them: () => V.moreView(),
+  'van-khan': (a) => vanKhanView(a),
   bang: (t) => (TABLE_META[t] ? V.tableView(t) : V.moreView())
 };
 
@@ -106,7 +108,7 @@ function render() {
   main.innerHTML = view(arg).__raw;
   if (newRoute) { main.classList.remove('view-enter'); void main.offsetWidth; main.classList.add('view-enter'); } // hiện dần khi đổi màn
   if (openKeys.size) main.querySelectorAll('details > summary').forEach((s) => { if (openKeys.has(sumKey(s))) s.parentElement.open = true; });
-  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === route || (route === 'bang' && a.dataset.route === 'them') || ((route === 'ma-tran' || route === 'kanban') && a.dataset.route === 'viec')));
+  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === route || ((route === 'bang' || route === 'van-khan') && a.dataset.route === 'them') || ((route === 'ma-tran' || route === 'kanban') && a.dataset.route === 'viec')));
   if (route === 'ghi-chu') bindNotes(main, render);
   if (route === 'hanh-trinh') bindTravel(main, render);
   if (route === 'dia-diem') bindPlaces(main, render, (k) => { setTravelTab(k); location.hash = '#/hanh-trinh'; });
@@ -116,6 +118,7 @@ function render() {
   if (route === 'nhat-ky') bindJournal(main);
   if (route === 'tu-sach') bindShelf(main, render);
   if (route === 'para') bindPara(main);
+  if (route === 'van-khan') { bindVanKhan(main, render); if (newRoute) window.scrollTo(0, 0); }
   if (route === 'viec') bindTasks(main, render);
   if (route === 'nhan-su') bindHr(main, render);
   if (route === 'tai-chinh') bindFinance(main, render);

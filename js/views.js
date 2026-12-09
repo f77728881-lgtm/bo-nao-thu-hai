@@ -1,5 +1,6 @@
 // Các màn hình chính. Mỗi hàm trả về HTML (đã thoát) cho vùng nội dung.
 import { ggSection } from './hoso.js';
+import { vkSection, leCard, upcoming as vkUpcoming } from './vankhan.js';
 import * as store from './store.js';
 import { html, raw, today, addDays, dayOf, weekdayName, fmtDate, fold, pad, vnNow, whenLabel } from './util.js';
 import { taskRow, docRow, eventRow, genericRow, section, TABLE_META, quadrant, areaName } from './ui.js';
@@ -120,6 +121,7 @@ export function todayView() {
       </div>
       <aside class="today-rail" aria-label="Cá nhân">
         ${o(5, todayReadCard())}
+        ${o(6, leCard(gToday))}
         ${!off ? html`${o(7, upcomingTripCard())}${o(8, habitStrip())}` : ''}
         ${!statFilter ? o(10, banTinCard()) : ''}
       </aside>
@@ -530,7 +532,7 @@ export function searchResults(q, rerender) {
   const hh = !locked && q && (!ans || (!HR_KINDS.includes(ans.kind) && ans.kind !== 'goi_y_quan')) ? hrHits(q, hr) : { qd: [], don_vi: [], ho_so: [] };
   const hrN = hh.qd.length + hh.don_vi.length + hh.ho_so.length;
   const card = !ans ? '' : hrLocked ? html`<section class="ans"><p>🔒 Số liệu Nhân sự đang khóa. <a href="#/nhan-su">Mở khóa</a> rồi tìm lại.</p></section>` : HR_KINDS.includes(ans.kind) ? answerHtml(ans) : lifeCard(ans);
-  return html`${ggSection(q)}${card}
+  return html`${ggSection(q)}${vkSection(q)}${card}
     ${q ? (hits.length || hrN ? html`${hrN ? hrHitsHtml(hh) : ''}${srGroups(groups)}`
       : ans ? '' : html`<p class="empty big">Không thấy trong app kết quả cho “${q}”.</p>`)
       : askBook()}
@@ -579,6 +581,7 @@ document.addEventListener('click', (e) => {
 }, true);
 
 /** Mục Thêm: danh sách nhóm kiểu Cài đặt iPhone, mỗi thứ một lối vào (không trùng với PARA). */
+function vkSub() { const u = vkUpcoming(14)[0]; return u ? `${u.ten}: ${u.con === 0 ? 'hôm nay' : u.con === 1 ? 'ngày mai' : 'còn ' + u.con + ' ngày'}` : 'tiết lễ trong năm, lễ chùa, kinh, hiếu sự'; }
 export function moreView() {
   const n = (t, f) => store.all(t).filter(f || (() => true)).length;
   const activeP = n('du_an', (d) => d.trang_thai === 'Đang làm' || d.trang_thai === 'Tạm dừng');
@@ -600,6 +603,7 @@ export function moreView() {
       ['#/hanh-trinh', 'travel', 'Chuyến đi', `${n('chuyen_di')} chuyến · xem lại, nhật ký`]]],
     ['Tiện ích', [
       ['#/lich', 'calendar', 'Lịch & sự kiện', 'tháng này, lịch Google'],
+      ['#/van-khan', 'book', 'Văn khấn & Lễ cúng', vkSub()],
       ['market', 'cash', 'Tỉ giá & vàng', 'USD, SJC, nhẫn 999.9'],
       ['#/danh-ba', 'building', 'Đơn vị trực thuộc', `${n('don_vi')} đơn vị`],
       ['#/cai-dat', 'settings', 'Cài đặt', 'giao diện, thông báo, D-Office']]]

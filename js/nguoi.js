@@ -8,13 +8,15 @@ import { icon } from './icons.js';
 import { openRecord } from './form.js';
 import { addPhotos } from './photos.js';
 import { ciPhotos, peoplePicker } from './places.js';
-import { isBoss, headExtra, bossSections, bindBoss, ptDetail, ptColors } from './hoso.js';
+import { isBoss, headExtra, bossSections, bindBoss, ptDetail, ptColors, ggLookup, ggLabel, saveContact, relHints } from './hoso.js';
 import { phongThuy } from './phongthuy.js';
 
 const QUAN_HE = ['Gia đình', 'Họ hàng', 'Bạn bè', 'Đồng nghiệp', 'Sếp', 'Đối tác', 'Hàng xóm', 'Khác'];
 const HUE = { 'Gia đình': 'red', 'Họ hàng': 'red', 'Bạn bè': 'green', 'Đồng nghiệp': 'blue', 'Sếp': 'purple', 'Đối tác': 'yellow', 'Hàng xóm': 'green', 'Khác': 'gray' };
 export const canPickContacts = () => !!(navigator.contacts && navigator.contacts.select);
 const goi = (n) => (n ? n.ten_goi || n.ten : '');
+const FAMILY = /^(vợ|chồng|con|bố|mẹ|cha|anh|chị|em|cháu|ông|bà|chú|bác|cô|dì|cậu|thông gia)/;
+const ggPick = (la) => ({ lookup: (q) => ggLookup(q, 5), label: ggLabel, save: (x) => saveContact(x, FAMILY.test(la() || '') ? { quan_he: 'Gia đình' } : {}) });
 const initials = (n) => { const w = String(n.ten_goi || n.ten || '?').trim().split(/\s+/); return (w[w.length - 1] || '?').charAt(0).toUpperCase(); };
 const notesOf = (id) => store.all('ghi_nho').filter((g) => (g.nguoi_ids || []).includes(id)).sort((a, b) => (String(a.ngay || a.created_at) < String(b.ngay || b.created_at) ? 1 : -1));
 const relsOf = (id) => store.all('quan_he').filter((q) => q.nguoi_id === id || q.voi_id === id);
@@ -83,7 +85,7 @@ export function openPerson(id) {
   const n = store.get('nguoi', id); if (!n) return openRecord('nguoi', id);
   const box = document.createElement('div');
   box.className = 'pf';
-  let ftOpen = false;
+  let ftOpen = false, hints = [];
   const draw = () => {
     const p = store.get('nguoi', id) || n;
     const rels = relsOf(id).map((r) => r.nguoi_id === id
@@ -93,6 +95,9 @@ export function openPerson(id) {
     const met = store.all('check_in').filter((c) => (c.nguoi_ids || []).includes(id)).sort((a, b) => (String(a.luc) < String(b.luc) ? 1 : -1));
     const boss = isBoss(p), pt = phongThuy(p);
     ftOpen = box.querySelector('.ft-box')?.open || false;
+    // Tên viết hoa trong ô Người thân ("con ông Nguyễn Văn Yên") mà chưa nối → gợi ý nối.
+    const linkedNames = rels.map(({ other }) => fold(other?.ten || ''));
+    hints = relHints(p.nguoi_than).filter((h) => !linkedNames.includes(fold(h.ten)));
     box.innerHTML = html`
       <div class="pf-head"><span class="pp-av big av-${HUE[p.quan_he] || 'gray'}">${initials(p)}</span>
         <div><h3>${goi(p)}</h3>${p.ten_goi && p.ten_goi !== p.ten ? html`<small>${p.ten}</small>` : ''}
@@ -104,6 +109,7 @@ export function openPerson(id) {
       <h4 class="ios-g">Người thân & quan hệ</h4>
       <ul class="ios-list">${rels.map(({ r, other, cau, rev }) => html`<li class="pf-rel"><button type="button" class="ios-row" data-pf-go="${other?.id || ''}"><span class="ios-t"><span class="pf-sent">${rev ? html`<b>${goi(other)}</b> ${cau}` : html`${goi(p)} ${cau} <b>${goi(other)}</b>`}</span></span><span class="ios-chev">›</span></button><button type="button" class="icon-btn sm" data-pf-unrel="${r.id}" aria-label="Bỏ liên kết">✕</button></li>`)}
         ${p.nguoi_than ? html`<li><div class="ios-row pf-free"><span class="ios-t">${p.nguoi_than}</span></div></li>` : ''}
+        ${hints.map((h, i) => html`<li><button type="button" class="ios-row pf-hint" data-pf-hint="${i}"><span class="ios-ic">${icon('link')}</span><span class="ios-t">Nối: ${h.flip ? html`<b>${h.ten}</b> là ${h.la} của ${goi(p)}` : html`${goi(p)} là ${h.la} của <b>${h.ten}</b>`}<small>tìm trong Người quen và danh bạ Google</small></span><span class="ios-chev">›</span></button></li>`)}
         <li><button type="button" class="ios-row" data-pf-link><span class="ios-ic">${icon('link')}</span><span class="ios-t">Nối với người khác<small>vd: ${goi(p)} là bố của …</small></span></button></li></ul>
       <h4 class="ios-g">Điều mới biết</h4>
       <div class="pf-add"><textarea rows="2" placeholder="Vừa biết thêm gì về ${goi(p)}?"></textarea><div class="pf-add-row"><label class="btn btn-ghost sm">${icon('camera')}<input type="file" accept="image/*" multiple hidden></label><span class="pf-files"></span><span class="spacer"></span><button type="button" class="btn btn-primary" data-pf-note>Lưu</button></div></div>
@@ -123,6 +129,7 @@ export function openPerson(id) {
     box.querySelectorAll('[data-pf-unrel]').forEach((b) => (b.onclick = async () => { await store.archive('quan_he', b.dataset.pfUnrel).catch(errorToast); draw(); }));
     box.querySelectorAll('[data-pf-del]').forEach((b) => (b.onclick = async () => { const gid = b.dataset.pfDel; await store.archive('ghi_nho', gid).catch(errorToast); toast('Đã xóa (lưu trữ)', { actionLabel: 'Hoàn tác', onAction: () => store.restore('ghi_nho', gid).then(draw) }); draw(); }));
     box.querySelector('[data-pf-link]').onclick = () => linkSheet(id, draw);
+    box.querySelectorAll('[data-pf-hint]').forEach((b) => (b.onclick = () => { const h = hints[+b.dataset.pfHint]; if (h) linkSheet(id, draw, h); }));
     bindBoss(box, store.get('nguoi', id) || n, draw);
     const fi = box.querySelector('.pf-add input[type=file]');
     fi.onchange = () => { files.push(...fi.files); box.querySelector('.pf-files').textContent = files.length + ' ảnh'; };
@@ -141,11 +148,11 @@ export function openPerson(id) {
 }
 
 /** Nối hai người: "<A> là <…> của <B>" (chọn chiều bằng nút đảo). */
-function linkSheet(id, done) {
+function linkSheet(id, done, preset = {}) {
   const box = document.createElement('div');
   const p = store.get('nguoi', id);
-  let flip = false;
-  const pp = peoplePicker();
+  let flip = !!preset.flip;
+  const pp = peoplePicker([], { google: ggPick(() => box.querySelector('.lk-la')?.value) });
   box.innerHTML = html`<p class="hint">Chọn người kia (gõ tên; chưa có thì tạo nhanh), rồi điền quan hệ.</p>
     <div class="lk-pick"></div>
     <div class="lk-sent"><span class="lk-a"></span> là <input class="lk-la" list="lk-sug" placeholder="vợ, con, bố, em…"> của <span class="lk-b"></span></div>
@@ -154,8 +161,10 @@ function linkSheet(id, done) {
   box.querySelector('.lk-pick').appendChild(pp.el);
   const other = () => store.get('nguoi', pp.get()[0] || '');
   const sent = () => { const o = other(); box.querySelector('.lk-a').textContent = flip ? goi(o) || '…' : goi(p); box.querySelector('.lk-b').textContent = flip ? goi(p) : goi(o) || '…'; };
-  pp.el.addEventListener('click', () => setTimeout(sent, 50));
+  pp.el.addEventListener('pp-change', sent);
   box.querySelector('[data-flip]').onclick = () => { flip = !flip; sent(); };
+  if (preset.la) box.querySelector('.lk-la').value = preset.la;
+  if (preset.ten) { const inp = pp.el.querySelector('input'); inp.value = preset.ten; inp.dispatchEvent(new Event('input')); }
   sent();
   const sh = openSheet(box, { title: 'Nối với người khác' });
   box.querySelector('[data-save]').onclick = async () => {

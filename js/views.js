@@ -500,6 +500,22 @@ export function searchView(q, rerender) {
 }
 
 /** Phần kết quả (cập nhật riêng khi gõ, không vẽ lại ô gõ để bộ gõ tiếng Việt không bị ngắt). */
+// Kết quả tìm theo nhóm: Người quen mở sẵn; Việc, Văn bản, Lịch, Ghi chú… thu gọn thành một dòng, chạm để xem (nhớ nhóm đã mở).
+const SR_OPEN = new Set(['nguoi']);
+const srOpened = new Set();
+document.addEventListener('toggle', (e) => {
+  const d = e.target; if (!d.matches?.('details[data-sr]')) return;
+  if (d.open) srOpened.add(d.dataset.sr); else srOpened.delete(d.dataset.sr);
+}, true);
+function srGroups(groups) {
+  const ents = Object.entries(groups).sort(([a], [b]) => (SR_OPEN.has(b) ? 1 : 0) - (SR_OPEN.has(a) ? 1 : 0));
+  const row = (t, r) => (t === 'viec' ? taskRow(r) : t === 'van_ban' ? docRow(r) : t === 'su_kien' ? eventRow(r) : genericRow(t, r));
+  const open = ents.filter(([t]) => ents.length === 1 || SR_OPEN.has(t));
+  const shut = ents.filter((e) => !open.includes(e));
+  return html`${open.length ? html`<div class="grid">${open.map(([t, recs]) => section(TABLE_META[t].plural, recs.map((r) => row(t, r)), { limit: 6 }))}</div>` : ''}
+    ${shut.length ? html`<div class="sr-folds">${shut.map(([t, recs]) => html`<details class="card sr-fold" data-sr="${t}" ${srOpened.has(t) ? 'open' : ''}><summary><span class="sr-t">${String(TABLE_META[t].plural).replace(/^\p{Extended_Pictographic}\s*/u, '')}</span><span class="count">${recs.length}</span><span class="sr-chev">›</span></summary><ul class="list">${recs.slice(0, 30).map((r) => row(t, r))}</ul>${recs.length > 30 ? html`<p class="hint">Còn ${recs.length - 30} mục nữa: gõ cụ thể hơn để thu hẹp.</p>` : ''}</details>`)}</div>` : ''}`;
+}
+
 export function searchResults(q, rerender) {
   q = String(q || '').trim();
   const locked = isLocked();
@@ -515,7 +531,7 @@ export function searchResults(q, rerender) {
   const hrN = hh.qd.length + hh.don_vi.length + hh.ho_so.length;
   const card = !ans ? '' : hrLocked ? html`<section class="ans"><p>🔒 Số liệu Nhân sự đang khóa. <a href="#/nhan-su">Mở khóa</a> rồi tìm lại.</p></section>` : HR_KINDS.includes(ans.kind) ? answerHtml(ans) : lifeCard(ans);
   return html`${ggSection(q)}${card}
-    ${q ? (hits.length || hrN ? html`${hrN ? hrHitsHtml(hh) : ''}<div class="grid">${Object.entries(groups).map(([t, recs]) => section(TABLE_META[t].plural, recs.map((r) => (t === 'viec' ? taskRow(r) : t === 'van_ban' ? docRow(r) : t === 'su_kien' ? eventRow(r) : genericRow(t, r)))))}</div>`
+    ${q ? (hits.length || hrN ? html`${hrN ? hrHitsHtml(hh) : ''}${srGroups(groups)}`
       : ans ? '' : html`<p class="empty big">Không thấy trong app kết quả cho “${q}”.</p>`)
       : askBook()}
     ${q ? (hits.length || hrN || ans

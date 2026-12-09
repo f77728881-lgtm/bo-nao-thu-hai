@@ -119,7 +119,7 @@ let ggTimer = null, ggOpen = null;
 const digits = (s) => String(s || '').replace(/\D/g, '');
 const tail = (s) => digits(s).slice(-9);
 
-function findLocal(x) {
+export function findLocal(x) {
   const phones = (x.dien_thoai || []).map(tail).filter((d) => d.length >= 8);
   return store.all('nguoi').find((n) => (phones.length && phones.includes(tail(n.dien_thoai))) || fold(n.ten) === fold(x.ten)) || null;
 }
@@ -159,7 +159,7 @@ function privHtml(x) {
 }
 
 /** Lưu (hoặc cập nhật) người từ danh bạ Google vào Người quen: không lấy CCCD, địa chỉ, ghi chú. */
-async function saveContact(x) {
+export async function saveContact(x, extra = {}) {
   const b = parseBirth(x.ngay_sinh);
   const birth = b.y && b.m ? { ngay_sinh: x.ngay_sinh } : b.y ? { nam_sinh: b.y } : {};
   const local = findLocal(x);
@@ -182,7 +182,7 @@ async function saveContact(x) {
     return local.id;
   }
   const rec = await store.createRec('nguoi', {
-    ten: x.ten, ten_goi: x.ten_goi || '', quan_he: x.chuc_vu || (x.nhom || []).some((g) => /dong nghiep|cong ty|evn/.test(fold(g))) ? 'Đồng nghiệp' : 'Khác',
+    ten: x.ten, ten_goi: x.ten_goi || '', quan_he: extra.quan_he || (x.chuc_vu || (x.nhom || []).some((g) => /dong nghiep|cong ty|evn/.test(fold(g))) ? 'Đồng nghiệp' : 'Khác'),
     chuc_vu: x.chuc_vu || '', don_vi: x.don_vi || '', dien_thoai: x.dien_thoai?.[0] || '', email: x.email?.[0] || '', gioi_tinh: x.gioi_tinh || '', ...birth
   });
   toast('Đã lưu ' + x.ten + ' vào Người quen', { kind: 'ok' });
@@ -234,3 +234,21 @@ export function bindGg(root, openPerson) {
     if (ggOpen === q && sec.isConnected) show(r);
   }, 700);
 }
+
+/** Tra danh bạ Google cho ô chọn người (có bộ đệm). Lỗi/ngoại tuyến → []. */
+export async function ggLookup(q, limit = 5) {
+  q = String(q || '').trim();
+  if (q.length < 3 || !navigator.onLine) return [];
+  const k = 'pick:' + limit + ':' + fold(q);
+  if (ggCache.has(k)) return ggCache.get(k);
+  try { const d = await call('danh_ba_google', { q, limit }); const r = d.items || []; ggCache.set(k, r); return r; }
+  catch (e) { return []; }
+}
+
+/** Một dòng nhận diện người trong danh bạ: tên · năm sinh · chức vụ, đơn vị (để phân biệt người trùng tên). */
+export function ggLabel(x) {
+  const b = parseBirth(x.ngay_sinh);
+  return [x.ten, b.y || '', [x.chuc_vu, x.don_vi].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+}
+
+export { relHints } from './quanhe_text.js';

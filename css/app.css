@@ -1931,3 +1931,20 @@ html[data-skin="luoi"] .nav-plus { background: var(--primary); color: var(--prim
 .gg.gg-top { margin: 4px 0 18px; }
 .gg-rest { display: contents; } .gg-rest[hidden] { display: none; }
 .gg-morebtn { grid-column: 1 / -1; justify-self: start; }
+
+.pp-gg:empty { display: none; }
+.pp-gg { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; padding: 8px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #3b82f6) 8%, transparent); }
+.pp-gg-h { width: 100%; color: var(--muted); }
+.pp-gg-c { text-align: left; white-space: normal; }
+.pf-hint .ios-t b { font-weight: 600; }
+
+/* Kết quả tìm thu gọn theo nhóm */
+.sr-folds { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.sr-fold { padding: 0; }
+.sr-fold > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 12px 14px; cursor: pointer; font-weight: 600; }
+.sr-fold > summary::-webkit-details-marker { display: none; }
+.sr-fold .sr-t { flex: 1; }
+.sr-fold .sr-chev { color: var(--muted); transition: transform .15s; }
+.sr-fold[open] .sr-chev { transform: rotate(90deg); }
+.sr-fold > .list, .sr-fold > .hint { padding: 0 14px 12px; margin: 0; }
+.gg[hidden] { display: none !important; }

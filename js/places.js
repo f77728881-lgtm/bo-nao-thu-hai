@@ -94,7 +94,8 @@ export function bindPlaces(root, rerender, goTravel) {
 
 // ---------------- Check-in ----------------
 /** Chọn người (nhiều): ô tìm + chip đã chọn. Trả { el, get() }. */
-export function peoplePicker(initial = []) {
+/** opts.google = { lookup(q) → Promise<[người danh bạ]>, label(x), save(x) → Promise<id> }: gợi ý thêm người trong danh bạ Google. */
+export function peoplePicker(initial = [], opts = {}) {
   const el = document.createElement('div');
   el.className = 'pp';
   let picked = [...initial];
@@ -106,17 +107,38 @@ export function peoplePicker(initial = []) {
     el.querySelector('.pp-hits').innerHTML = hits.map((n) => `<button type="button" class="chip" data-pp-add="${n.id}">＋ ${(n.ten_goi || n.ten).replace(/</g, '&lt;')}</button>`).join('')
       + (q && !hits.some((n) => fold(n.ten_goi || n.ten) === q) ? `<button type="button" class="chip" data-pp-new>＋ Người mới “${el.querySelector('input').value.replace(/</g, '&lt;')}”</button>` : '');
   };
-  el.innerHTML = '<div class="pp-chips"></div><input type="search" placeholder="Gõ tên người…" autocomplete="off"><div class="pp-hits"></div>';
+  el.innerHTML = '<div class="pp-chips"></div><input type="search" placeholder="Gõ tên người…" autocomplete="off"><div class="pp-hits"></div><div class="pp-gg"></div>';
   el.querySelector('input').addEventListener('input', draw);
+  const G = opts.google;
+  let ggItems = [], ggT = null;
+  const ggBox = el.querySelector('.pp-gg');
+  const ggDraw = () => {
+    ggBox.innerHTML = ggItems.length ? '<small class="pp-gg-h">Trong danh bạ Google · chạm để lấy về</small>' + ggItems.map((x, i) => `<button type="button" class="chip pp-gg-c" data-pp-gg="${i}">＋ ${G.label(x).replace(/</g, '&lt;')}</button>`).join('') : '';
+  };
+  if (G) el.querySelector('input').addEventListener('input', () => {
+    clearTimeout(ggT);
+    const q = el.querySelector('input').value.trim();
+    if (q.length < 3) { ggItems = []; ggDraw(); return; }
+    ggT = setTimeout(async () => {
+      const r = await G.lookup(q);
+      if (el.querySelector('input').value.trim() !== q) return;
+      ggItems = r; ggDraw();
+    }, 600);
+  });
   el.addEventListener('click', async (e) => {
-    const a = e.target.closest('[data-pp-add]'), d = e.target.closest('[data-pp-del]'), n = e.target.closest('[data-pp-new]');
-    if (a) { picked.push(a.dataset.ppAdd); el.querySelector('input').value = ''; }
+    const a = e.target.closest('[data-pp-add]'), d = e.target.closest('[data-pp-del]'), n = e.target.closest('[data-pp-new]'), g = e.target.closest('[data-pp-gg]');
+    if (g) {
+      g.disabled = true;
+      try { const id = await G.save(ggItems[+g.dataset.ppGg]); if (id && !picked.includes(id)) picked.push(id); el.querySelector('input').value = ''; ggItems = []; ggDraw(); }
+      catch (err) { errorToast(err); g.disabled = false; return; }
+    } else if (a) { picked.push(a.dataset.ppAdd); el.querySelector('input').value = ''; }
     else if (d) picked = picked.filter((x) => x !== d.dataset.ppDel);
     else if (n) {
       const ten = el.querySelector('input').value.trim(); if (!ten) return;
       try { const r = await store.createRec('nguoi', { ten }); if (r) picked.push(r.id); el.querySelector('input').value = ''; } catch (err) { errorToast(err); }
     } else return;
     draw();
+    el.dispatchEvent(new Event('pp-change'));
   });
   draw();
   return { el, get: () => picked };

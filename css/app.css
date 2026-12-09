@@ -1889,3 +1889,41 @@ html[data-skin="luoi"] .nav-plus { background: var(--primary); color: var(--prim
 .ks-ghost b { font-size: 1.4rem; font-weight: 400; } .ks-ghost small { font-size: .68rem; }
 .ks-cap { margin: 10px 2px 0; font-size: .8rem; color: var(--muted); }
 .ks-more { margin: 8px 0 6px; font-size: .82rem; }
+
+/* Hồ sơ sếp · phong thủy · danh bạ Google */
+.pf-sub { margin: 2px 0 0 !important; font-size: .8rem; color: var(--accent, var(--primary)) !important; }
+.mt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.mt-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: .84rem; cursor: pointer; }
+.mt-chip i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.mt-chip.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, var(--surface)); font-weight: 600; }
+.mt-tip { border-left: 4px solid var(--c); padding: 8px 12px; margin: 6px 0; border-radius: 0 10px 10px 0; background: color-mix(in srgb, var(--c) 8%, var(--surface)); font-size: .86rem; }
+.mt-tip span { color: var(--muted); }
+.qt-tl { list-style: none; margin: 0 0 8px; padding: 0 0 0 14px; border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.qt-tl li { position: relative; } .qt-tl li::before { content: ''; position: absolute; left: -20px; top: 5px; width: 10px; height: 10px; border-radius: 2px; background: var(--primary); }
+.qt-tl li:first-child::before { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent); }
+.qt-tl time { font-size: .74rem; color: var(--muted); font-family: var(--font-mono, inherit); } .qt-tl p { margin: 2px 0; } .qt-tl small { color: var(--muted); font-size: .76rem; }
+.qt-add { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.qt-add input { font: inherit; font-size: .88rem; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: inherit; min-width: 0; }
+.qt-add button { grid-column: 1 / -1; }
+.ft-box { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 14px 0; background: var(--surface); }
+.ft-box summary { cursor: pointer; display: flex; align-items: baseline; gap: 8px; list-style: none; } .ft-box summary::-webkit-details-marker { display: none; }
+.ft-box summary::after { content: '▾'; margin-left: auto; color: var(--muted); } .ft-box[open] summary::after { content: '▴'; }
+.ft-box summary small { color: var(--accent, var(--primary)); }
+.ft { margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.ft-row { display: grid; grid-template-columns: 7.5em 1fr; gap: 8px; font-size: .86rem; }
+.ft-row dt { color: var(--muted); } .ft-row dd { margin: 0; } .ft-row small { color: var(--muted); }
+.ft-sw { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.ft-sw i { width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(127,127,127,.4); }
+.ft-sw em { font-style: normal; margin-left: 4px; }
+.ft-mini { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; font-size: .78rem; }
+.ft-mini > span { color: var(--muted); } .ft-mini > span:not(:first-child) { margin-left: 8px; }
+.ft-note { font-size: .74rem; }
+.gg { margin-top: 18px; } .gg .ios-g .ic { width: 14px; height: 14px; vertical-align: -2px; }
+.gg-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.gg-body > .hint { grid-column: 1 / -1; }
+.gg-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--surface); }
+.gg-top { display: flex; gap: 10px; align-items: flex-start; }
+.gg-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; } .gg-main small { color: var(--muted); font-size: .8rem; }
+.gg-main .gg-pt { color: var(--accent, var(--primary)); }
+.gg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; } .gg-acts .ic { width: 14px; height: 14px; }
+.gg-more { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 6px; }

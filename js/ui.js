@@ -14,6 +14,7 @@ export const TABLE_META = {
   nguoi: { icon: '👤', ic: 'user', label: 'Người quen', plural: 'Người quen' },
   quan_he: { icon: '🔗', ic: 'link', label: 'Mối quan hệ', plural: 'Mối quan hệ' },
   ghi_nho: { icon: '💬', ic: 'user', label: 'Ghi nhớ về người', plural: 'Ghi nhớ về người' },
+  qua_trinh: { icon: '💼', ic: 'user', label: 'Quá trình công tác', plural: 'Quá trình công tác' },
   check_in: { icon: '📍', ic: 'place', label: 'Check-in', plural: 'Check-in' },
   du_an: { icon: '📁', ic: 'folder', label: 'Dự án', plural: 'Dự án' },
   linh_vuc: { icon: '🗂', ic: 'grid', label: 'Lĩnh vực', plural: 'Lĩnh vực' },

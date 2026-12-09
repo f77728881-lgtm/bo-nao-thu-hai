@@ -8,6 +8,8 @@ import { icon } from './icons.js';
 import { openRecord } from './form.js';
 import { addPhotos } from './photos.js';
 import { ciPhotos, peoplePicker } from './places.js';
+import { isBoss, headExtra, bossSections, bindBoss, ptDetail, ptColors } from './hoso.js';
+import { phongThuy } from './phongthuy.js';
 
 const QUAN_HE = ['Gia đình', 'Họ hàng', 'Bạn bè', 'Đồng nghiệp', 'Sếp', 'Đối tác', 'Hàng xóm', 'Khác'];
 const HUE = { 'Gia đình': 'red', 'Họ hàng': 'red', 'Bạn bè': 'green', 'Đồng nghiệp': 'blue', 'Sếp': 'purple', 'Đối tác': 'yellow', 'Hàng xóm': 'green', 'Khác': 'gray' };
@@ -81,6 +83,7 @@ export function openPerson(id) {
   const n = store.get('nguoi', id); if (!n) return openRecord('nguoi', id);
   const box = document.createElement('div');
   box.className = 'pf';
+  let ftOpen = false;
   const draw = () => {
     const p = store.get('nguoi', id) || n;
     const rels = relsOf(id).map((r) => r.nguoi_id === id
@@ -88,13 +91,16 @@ export function openPerson(id) {
       : { r, other: store.get('nguoi', r.nguoi_id), cau: html`<span class="pf-rev">là ${r.la} của ${goi(p)}</span>`, rev: true });
     const gn = notesOf(id);
     const met = store.all('check_in').filter((c) => (c.nguoi_ids || []).includes(id)).sort((a, b) => (String(a.luc) < String(b.luc) ? 1 : -1));
+    const boss = isBoss(p), pt = phongThuy(p);
+    ftOpen = box.querySelector('.ft-box')?.open || false;
     box.innerHTML = html`
       <div class="pf-head"><span class="pp-av big av-${HUE[p.quan_he] || 'gray'}">${initials(p)}</span>
         <div><h3>${goi(p)}</h3>${p.ten_goi && p.ten_goi !== p.ten ? html`<small>${p.ten}</small>` : ''}
-          <p>${[p.quan_he && p.quan_he !== 'Khác' ? p.quan_he : '', p.chuc_vu, p.don_vi, p.noi_o ? 'sống ở ' + p.noi_o : ''].filter(Boolean).join(' · ')}</p></div></div>
+          <p>${[p.quan_he && p.quan_he !== 'Khác' ? p.quan_he : '', p.chuc_vu, p.don_vi, p.noi_o ? 'sống ở ' + p.noi_o : ''].filter(Boolean).join(' · ')}</p>${headExtra(p)}</div></div>
       <div class="pf-acts">${p.dien_thoai ? html`<a class="btn btn-ghost" href="tel:${p.dien_thoai}">${icon('phone')} Gọi</a><a class="btn btn-ghost" href="sms:${p.dien_thoai}">Nhắn</a>` : canPickContacts() ? html`<button type="button" class="btn btn-ghost" data-pf-contact>${icon('phone')} Lấy số từ danh bạ</button>` : ''}
         <button type="button" class="btn btn-ghost" data-pf-edit>${icon('pen')} Sửa</button></div>
       ${(p.so_thich || []).length || (p.tinh_cach || []).length ? html`<div class="pf-tags">${(p.so_thich || []).map((t) => html`<span class="tag tag-like">${t}</span>`)}${(p.tinh_cach || []).map((t) => html`<span class="tag">${t}</span>`)}</div>` : html`<p class="hint">Chưa ghi sở thích, tính cách: bấm Sửa.</p>`}
+      ${boss ? bossSections(p) : ''}
       <h4 class="ios-g">Người thân & quan hệ</h4>
       <ul class="ios-list">${rels.map(({ r, other, cau, rev }) => html`<li class="pf-rel"><button type="button" class="ios-row" data-pf-go="${other?.id || ''}"><span class="ios-t"><span class="pf-sent">${rev ? html`<b>${goi(other)}</b> ${cau}` : html`${goi(p)} ${cau} <b>${goi(other)}</b>`}</span></span><span class="ios-chev">›</span></button><button type="button" class="icon-btn sm" data-pf-unrel="${r.id}" aria-label="Bỏ liên kết">✕</button></li>`)}
         ${p.nguoi_than ? html`<li><div class="ios-row pf-free"><span class="ios-t">${p.nguoi_than}</span></div></li>` : ''}
@@ -103,6 +109,7 @@ export function openPerson(id) {
       <div class="pf-add"><textarea rows="2" placeholder="Vừa biết thêm gì về ${goi(p)}?"></textarea><div class="pf-add-row"><label class="btn btn-ghost sm">${icon('camera')}<input type="file" accept="image/*" multiple hidden></label><span class="pf-files"></span><span class="spacer"></span><button type="button" class="btn btn-primary" data-pf-note>Lưu</button></div></div>
       ${gn.length ? html`<ol class="pf-tl">${gn.map((g) => html`<li><time>${g.ngay ? fmtDate(g.ngay) : ''}</time><p>${g.noi_dung}</p>${ciPhotos(g)}${(g.nguoi_ids || []).length > 1 ? html`<small>cùng ${(g.nguoi_ids || []).filter((x) => x !== id).map((x) => goi(store.get('nguoi', x))).join(', ')}</small>` : ''}<button type="button" class="link pf-del" data-pf-del="${g.id}">xóa</button></li>`)}</ol>` : ''}
       ${met.length ? html`<h4 class="ios-g">Từng gặp ở</h4><ul class="ios-list">${met.slice(0, 10).map((c) => { const d = store.get('dia_diem', c.dia_diem_id); return html`<li><button type="button" class="ios-row" data-pf-open="dia_diem/${c.dia_diem_id}"><span class="ios-ic">${icon('place')}</span><span class="ios-t">${d ? d.ten : '?'}<small>${String(c.luc || '').slice(0, 10)}${c.ghi_chu ? ' · ' + c.ghi_chu : ''}</small></span></button></li>`; })}</ul>` : ''}
+      ${pt || boss ? html`<details class="ft-box" ${ftOpen ? 'open' : ''}><summary><b>Phong thủy & thần số học</b>${pt ? html`<small>mệnh ${pt.menh.ten}</small>` : ''}</summary>${pt ? ptColors(pt) : ''}${ptDetail(p)}</details>` : ''}
       ${p.gap_lan_dau ? html`<p class="hint">Quen nhau: ${p.gap_lan_dau}</p>` : ''}
       ${p.ghi_chu ? html`<p class="pf-note">${p.ghi_chu}</p>` : ''}`.__raw;
     wire();
@@ -116,6 +123,7 @@ export function openPerson(id) {
     box.querySelectorAll('[data-pf-unrel]').forEach((b) => (b.onclick = async () => { await store.archive('quan_he', b.dataset.pfUnrel).catch(errorToast); draw(); }));
     box.querySelectorAll('[data-pf-del]').forEach((b) => (b.onclick = async () => { const gid = b.dataset.pfDel; await store.archive('ghi_nho', gid).catch(errorToast); toast('Đã xóa (lưu trữ)', { actionLabel: 'Hoàn tác', onAction: () => store.restore('ghi_nho', gid).then(draw) }); draw(); }));
     box.querySelector('[data-pf-link]').onclick = () => linkSheet(id, draw);
+    bindBoss(box, store.get('nguoi', id) || n, draw);
     const fi = box.querySelector('.pf-add input[type=file]');
     fi.onchange = () => { files.push(...fi.files); box.querySelector('.pf-files').textContent = files.length + ' ảnh'; };
     box.querySelector('[data-pf-note]').onclick = async () => {

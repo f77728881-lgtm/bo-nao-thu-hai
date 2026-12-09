@@ -1,4 +1,5 @@
 // Khung app: điều hướng, thanh tab, nhập nhanh, đồng bộ định kỳ.
+import { bindGg } from './hoso.js';
 import { isLocked, lockView, bindLock } from './lock.js';
 import { micButton } from './voice.js';
 import './emojicon.js';
@@ -271,6 +272,7 @@ function bindSearchResults() {
   const box = document.getElementById('search-results');
   if (!box) return;
   bindHrLinks(box);
+  bindGg(box, openPerson);
   box.querySelectorAll('[data-ask]').forEach((b) => b.addEventListener('click', () => {
     searchQ = b.dataset.ask;
     const inp = document.getElementById('search-input'); if (inp) inp.value = searchQ;

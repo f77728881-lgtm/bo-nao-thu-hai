@@ -567,6 +567,7 @@ export function moreView() {
   const activeP = n('du_an', (d) => d.trang_thai === 'Đang làm' || d.trang_thai === 'Tạm dừng');
   const groups = [
     ['Công việc', [
+      ['#/van-ban', 'doc', 'Văn bản', `${n('van_ban', (d) => d.trang_thai !== 'Xong' && (d.vai_tro === 'Chủ trì' || d.vai_tro === 'Phối hợp'))} cần xử lý`],
       ['#/nhan-su', 'people', 'Nhân sự', isLocked() ? '🔒 đang khóa' : hrSubtitle()]]],
     ['Tài chính', [
       ['#/tai-chinh', 'cash', 'Tài chính', isLocked() ? '🔒 đang khóa' : financeSub()]]],
@@ -578,11 +579,12 @@ export function moreView() {
       ['#/tu-sach', 'book', 'Tủ sách', `${n('sach', (b) => b.trang_thai === 'Đã đọc' && String(b.xong_ngay || '').startsWith(today().slice(0, 4)))} cuốn năm nay`],
       ['#/ren-luyen', 'spark', 'Rèn luyện', 'thói quen, lộ trình học & tập'],
       ['#/nhat-ky', 'moon', 'Nhìn lại ngày & tuần', 'khép lại ngày · ôn tuần · tâm trạng'],
-      ['#/hanh-trinh', 'travel', 'Hành trình & địa điểm', `${n('chuyen_di')} chuyến · ${n('dia_diem')} địa điểm`]]],
+      ['#/nguoi', 'people', 'Người quen', `${n('nguoi')} người · ${n('ghi_nho')} điều đã ghi`],
+      ['#/hanh-trinh', 'travel', 'Chuyến đi', `${n('chuyen_di')} chuyến · xem lại, nhật ký`]]],
     ['Tiện ích', [
       ['#/lich', 'calendar', 'Lịch & sự kiện', 'tháng này, lịch Google'],
       ['market', 'cash', 'Tỉ giá & vàng', 'USD, SJC, nhẫn 999.9'],
-      ['#/danh-ba', 'user', 'Danh bạ', `${n('nguoi')} người · ${n('don_vi')} đơn vị`],
+      ['#/danh-ba', 'building', 'Đơn vị trực thuộc', `${n('don_vi')} đơn vị`],
       ['#/cai-dat', 'settings', 'Cài đặt', 'giao diện, thông báo, D-Office']]]
   ];
   const ghim = ghimList();
@@ -599,7 +601,7 @@ export function moreView() {
 }
 
 /** Danh bạ: Người liên hệ (gắn vào việc) + Đơn vị (47 đơn vị trực thuộc, dùng để theo dõi đơn vị gửi văn bản). */
-let contactTab = 'nguoi';
+let contactTab = 'don_vi';
 export const setContactTab = (t) => { contactTab = t; };
 export function contactsView() {
   const t = contactTab;

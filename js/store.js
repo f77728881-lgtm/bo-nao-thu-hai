@@ -3,7 +3,7 @@ import { call, isDemo, ApiError } from './api.js';
 import { fold } from './util.js';
 
 const DB_NAME = isDemo() ? 'bnth-demo' : 'bnth';
-const TABLES = ['linh_vuc', 'du_an', 'viec', 'van_ban', 'don_vi', 'theo_doi_dv', 'su_kien', 'ghi_chu', 'dia_diem', 'nguoi', 'inbox', 'chuyen_di', 'nhat_ky_chuyen_di', 'thoi_quen', 'diem_danh', 'lo_trinh', 'buoi_hoc', 'nhat_ky_ngay', 'the_hoc', 'on_tuan', 'sach', 'phien_doc', 'muc_tieu_doc', 'gia_thi_truong', 'tai_khoan', 'danh_muc', 'ngan_sach_thang', 'giao_dich', 'ban_tin'];
+const TABLES = ['linh_vuc', 'du_an', 'viec', 'van_ban', 'don_vi', 'theo_doi_dv', 'su_kien', 'ghi_chu', 'dia_diem', 'check_in', 'nguoi', 'quan_he', 'ghi_nho', 'inbox', 'chuyen_di', 'nhat_ky_chuyen_di', 'thoi_quen', 'diem_danh', 'lo_trinh', 'buoi_hoc', 'nhat_ky_ngay', 'the_hoc', 'on_tuan', 'sach', 'phien_doc', 'muc_tieu_doc', 'gia_thi_truong', 'tai_khoan', 'danh_muc', 'ngan_sach_thang', 'giao_dich', 'ban_tin'];
 
 const state = {
   tables: Object.fromEntries(TABLES.map((t) => [t, new Map()])),
@@ -54,10 +54,10 @@ export const schema = () => state.schema;
 
 export function all(table, { archived = false } = {}) {
   const out = [];
-  for (const r of state.tables[table].values()) if (archived || !r.archived) out.push(r);
+  for (const r of (state.tables[table] || []).values()) if (archived || !r.archived) out.push(r);
   return out;
 }
-export const get = (table, id) => state.tables[table].get(id) || null;
+export const get = (table, id) => state.tables[table]?.get(id) || null;
 
 export function titleOf(table, rec) {
   if (!rec) return '';
@@ -119,7 +119,14 @@ export async function create(table, data) {
   const rec = { ...data, id: tmpId, created_at: now, updated_at: now, archived: false, _pending: true };
   state.tables[table].set(tmpId, rec);
   emit();
+  lastTmp = tmpId;
   return send({ op: 'create', table, data, tmpId });
+}
+let lastTmp = null;
+/** Như create nhưng luôn trả bản ghi (bản tạm khi đang mất mạng): dùng khi cần id để gắn bản ghi khác ngay. */
+export async function createRec(table, data) {
+  const r = await create(table, data);
+  return r || state.tables[table].get(lastTmp) || get(table, tmpMap.get(lastTmp));
 }
 
 export async function update(table, id, data) {
@@ -181,7 +188,9 @@ async function runOp(op) {
   if (op.tmpId) {
     state.tables[op.table].delete(op.tmpId);
     // Các lệnh sau trỏ tới id tạm → đổi sang id thật.
-    state.outbox.forEach((o) => { if (o.id === op.tmpId) o.id = rec.id; });
+    // …kể cả trường tham chiếu (vd check-in trỏ tới địa điểm vừa tạo khi mất mạng).
+    const swap = (v) => (v === op.tmpId ? rec.id : Array.isArray(v) ? v.map(swap) : v);
+    state.outbox.forEach((o) => { if (o.id === op.tmpId) o.id = rec.id; if (o.data) Object.keys(o.data).forEach((k) => { o.data[k] = swap(o.data[k]); }); });
     tmpMap.set(op.tmpId, rec.id);
   }
   state.tables[op.table].set(rec.id, rec);
@@ -231,7 +240,7 @@ async function flushOutbox() {
 }
 
 // ---------------- Tìm kiếm trên máy ----------------
-const SEARCH_TABLES = ['viec', 'van_ban', 'su_kien', 'ghi_chu', 'dia_diem', 'nguoi', 'du_an', 'inbox', 'don_vi', 'chuyen_di', 'nhat_ky_chuyen_di', 'thoi_quen', 'lo_trinh', 'buoi_hoc', 'the_hoc', 'sach', 'ban_tin'];
+const SEARCH_TABLES = ['viec', 'van_ban', 'su_kien', 'ghi_chu', 'dia_diem', 'nguoi', 'ghi_nho', 'du_an', 'inbox', 'don_vi', 'chuyen_di', 'nhat_ky_chuyen_di', 'thoi_quen', 'lo_trinh', 'buoi_hoc', 'the_hoc', 'sach', 'ban_tin'];
 
 export function search(q, { limit = 60 } = {}) {
   const query = fold(q);

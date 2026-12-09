@@ -1,0 +1,200 @@
+// Người quen: sổ ghi nhớ về người anh gặp (không phải danh bạ nhân sự).
+// Hồ sơ = thông tin chính + sở thích/tính cách + người thân & quan hệ (nối hai chiều) + dòng thời gian "điều mới biết" + nơi từng gặp.
+// Lấy từ danh bạ máy: Android Chrome có bộ chọn danh bạ (anh chọn từng người, app chỉ nhận tên, số, email đã chọn).
+import * as store from './store.js';
+import { html, raw, fold, today, fmtDate } from './util.js';
+import { openSheet, toast, errorToast, closeSheet } from './ui.js';
+import { icon } from './icons.js';
+import { openRecord } from './form.js';
+import { addPhotos } from './photos.js';
+import { ciPhotos, peoplePicker } from './places.js';
+
+const QUAN_HE = ['Gia đình', 'Họ hàng', 'Bạn bè', 'Đồng nghiệp', 'Sếp', 'Đối tác', 'Hàng xóm', 'Khác'];
+const HUE = { 'Gia đình': 'red', 'Họ hàng': 'red', 'Bạn bè': 'green', 'Đồng nghiệp': 'blue', 'Sếp': 'purple', 'Đối tác': 'yellow', 'Hàng xóm': 'green', 'Khác': 'gray' };
+export const canPickContacts = () => !!(navigator.contacts && navigator.contacts.select);
+const goi = (n) => (n ? n.ten_goi || n.ten : '');
+const initials = (n) => { const w = String(n.ten_goi || n.ten || '?').trim().split(/\s+/); return (w[w.length - 1] || '?').charAt(0).toUpperCase(); };
+const notesOf = (id) => store.all('ghi_nho').filter((g) => (g.nguoi_ids || []).includes(id)).sort((a, b) => (String(a.ngay || a.created_at) < String(b.ngay || b.created_at) ? 1 : -1));
+const relsOf = (id) => store.all('quan_he').filter((q) => q.nguoi_id === id || q.voi_id === id);
+
+let filt = 'all', q = '';
+export function peopleView() {
+  let list = store.all('nguoi');
+  const counts = {}; list.forEach((n) => { counts[n.quan_he || 'Khác'] = (counts[n.quan_he || 'Khác'] || 0) + 1; });
+  if (filt !== 'all') list = list.filter((n) => (n.quan_he || 'Khác') === filt);
+  if (q) { const f = fold(q); list = list.filter((n) => fold([n.ten, n.ten_goi, n.don_vi, n.chuc_vu, n.noi_o, (n.so_thich || []).join(' '), (n.tinh_cach || []).join(' '), n.nguoi_than, n.ghi_chu].join(' ')).includes(f)); }
+  const last = (n) => notesOf(n.id)[0];
+  list.sort((a, b) => String(last(b)?.ngay || last(b)?.created_at || b.updated_at) .localeCompare(String(last(a)?.ngay || last(a)?.created_at || a.updated_at)));
+  const card = (n) => { const g = last(n); return html`<button class="pp-card" data-person="${n.id}">
+    <span class="pp-av av-${HUE[n.quan_he] || 'gray'}">${initials(n)}</span>
+    <span class="pp-txt"><b>${goi(n)}</b><small>${[n.quan_he && n.quan_he !== 'Khác' ? n.quan_he : '', n.chuc_vu, n.don_vi].filter(Boolean).join(' · ')}</small>
+      ${(n.so_thich || []).length ? html`<span class="pp-tags">${n.so_thich.slice(0, 3).map((t) => html`<i>${t}</i>`)}</span>` : ''}
+      ${g ? html`<em>${String(g.noi_dung).slice(0, 70)}</em>` : ''}</span></button>`; };
+  return html`<header class="page-head"><h1>Người quen</h1><div class="filters" style="margin:0">
+      ${canPickContacts() ? html`<button class="btn btn-ghost" data-pick-contacts>${icon('phone')} Từ danh bạ</button>` : ''}
+      <button class="btn btn-ghost" data-new="nguoi">＋ Người</button></div></header>
+    <input class="nx-search" type="search" id="people-search" placeholder="Tìm: tên, sở thích, nơi ở… (vd: thích đọc sách)" value="${q}" autocomplete="off">
+    <div class="chips pp-filt"><button class="chip ${filt === 'all' ? 'on' : ''}" data-pfilt="all">Tất cả ${store.all('nguoi').length}</button>${QUAN_HE.filter((k) => counts[k]).map((k) => html`<button class="chip ${filt === k ? 'on' : ''}" data-pfilt="${k}">${k} ${counts[k]}</button>`)}</div>
+    ${list.length ? html`<div class="pp-grid">${list.map(card)}</div>` : html`<p class="empty big">${store.all('nguoi').length ? 'Không ai khớp.' : 'Chưa có ai. Bấm “＋ Người”, hoặc ở nút ＋ chọn “Ghi về người” mỗi khi biết thêm điều gì về ai đó.'}</p>`}
+    <p class="hint center">Chỉ lưu điều anh tự ghi. <a href="#/danh-ba">Đơn vị trực thuộc</a></p>`;
+}
+
+export function bindPeople(root, rerender) {
+  root.querySelectorAll('[data-pfilt]').forEach((b) => b.addEventListener('click', () => { filt = b.dataset.pfilt; rerender(); }));
+  const s = root.querySelector('#people-search');
+  s?.addEventListener('input', () => { q = s.value; const pos = s.selectionStart; rerender(); const n = document.getElementById('people-search'); n?.focus(); n?.setSelectionRange(pos, pos); });
+  root.querySelectorAll('[data-person]').forEach((b) => b.addEventListener('click', () => openPerson(b.dataset.person)));
+  root.querySelector('[data-pick-contacts]')?.addEventListener('click', () => importContacts());
+}
+
+/** Chọn người từ danh bạ máy → tạo người quen (bỏ qua ai đã có cùng số / cùng tên). */
+export async function importContacts() {
+  try {
+    const picked = await navigator.contacts.select(['name', 'tel', 'email'], { multiple: true });
+    let n = 0, dup = 0;
+    for (const c of picked || []) {
+      const ten = (c.name || [])[0]?.trim(); if (!ten) continue;
+      const tel = ((c.tel || [])[0] || '').replace(/\s+/g, '');
+      const ex = store.all('nguoi').find((x) => (tel && String(x.dien_thoai || '').replace(/\s+/g, '') === tel) || fold(x.ten) === fold(ten));
+      if (ex) { dup++; if (tel && !ex.dien_thoai) await store.update('nguoi', ex.id, { dien_thoai: tel }); continue; }
+      await store.create('nguoi', { ten, ...(tel ? { dien_thoai: tel } : {}), ...((c.email || [])[0] ? { email: c.email[0] } : {}) });
+      n++;
+    }
+    toast(`Đã thêm ${n} người${dup ? `, ${dup} người đã có` : ''}. Mở từng người để ghi quan hệ, sở thích.`, { kind: 'ok' });
+  } catch (e) { if (e?.name !== 'AbortError' && e?.name !== 'InvalidStateError') errorToast(e); }
+}
+
+/** Lấy số/email cho một người đã có từ danh bạ máy. */
+async function fillFromContacts(id) {
+  try {
+    const [c] = await navigator.contacts.select(['name', 'tel', 'email'], { multiple: false });
+    if (!c) return;
+    const data = {};
+    if ((c.tel || [])[0]) data.dien_thoai = c.tel[0].replace(/\s+/g, '');
+    if ((c.email || [])[0]) data.email = c.email[0];
+    if (Object.keys(data).length) { await store.update('nguoi', id, data); toast('Đã lấy số từ danh bạ', { kind: 'ok' }); }
+  } catch (e) { if (e?.name !== 'AbortError') errorToast(e); }
+}
+
+// ---------------- Hồ sơ một người ----------------
+export function openPerson(id) {
+  const n = store.get('nguoi', id); if (!n) return openRecord('nguoi', id);
+  const box = document.createElement('div');
+  box.className = 'pf';
+  const draw = () => {
+    const p = store.get('nguoi', id) || n;
+    const rels = relsOf(id).map((r) => r.nguoi_id === id
+      ? { r, other: store.get('nguoi', r.voi_id), cau: html`là <b>${r.la}</b> của` }
+      : { r, other: store.get('nguoi', r.nguoi_id), cau: html`<span class="pf-rev">là ${r.la} của ${goi(p)}</span>`, rev: true });
+    const gn = notesOf(id);
+    const met = store.all('check_in').filter((c) => (c.nguoi_ids || []).includes(id)).sort((a, b) => (String(a.luc) < String(b.luc) ? 1 : -1));
+    box.innerHTML = html`
+      <div class="pf-head"><span class="pp-av big av-${HUE[p.quan_he] || 'gray'}">${initials(p)}</span>
+        <div><h3>${goi(p)}</h3>${p.ten_goi && p.ten_goi !== p.ten ? html`<small>${p.ten}</small>` : ''}
+          <p>${[p.quan_he && p.quan_he !== 'Khác' ? p.quan_he : '', p.chuc_vu, p.don_vi, p.noi_o ? 'sống ở ' + p.noi_o : ''].filter(Boolean).join(' · ')}</p></div></div>
+      <div class="pf-acts">${p.dien_thoai ? html`<a class="btn btn-ghost" href="tel:${p.dien_thoai}">${icon('phone')} Gọi</a><a class="btn btn-ghost" href="sms:${p.dien_thoai}">Nhắn</a>` : canPickContacts() ? html`<button type="button" class="btn btn-ghost" data-pf-contact>${icon('phone')} Lấy số từ danh bạ</button>` : ''}
+        <button type="button" class="btn btn-ghost" data-pf-edit>${icon('pen')} Sửa</button></div>
+      ${(p.so_thich || []).length || (p.tinh_cach || []).length ? html`<div class="pf-tags">${(p.so_thich || []).map((t) => html`<span class="tag tag-like">${t}</span>`)}${(p.tinh_cach || []).map((t) => html`<span class="tag">${t}</span>`)}</div>` : html`<p class="hint">Chưa ghi sở thích, tính cách: bấm Sửa.</p>`}
+      <h4 class="ios-g">Người thân & quan hệ</h4>
+      <ul class="ios-list">${rels.map(({ r, other, cau, rev }) => html`<li class="pf-rel"><button type="button" class="ios-row" data-pf-go="${other?.id || ''}"><span class="ios-t"><span class="pf-sent">${rev ? html`<b>${goi(other)}</b> ${cau}` : html`${goi(p)} ${cau} <b>${goi(other)}</b>`}</span></span><span class="ios-chev">›</span></button><button type="button" class="icon-btn sm" data-pf-unrel="${r.id}" aria-label="Bỏ liên kết">✕</button></li>`)}
+        ${p.nguoi_than ? html`<li><div class="ios-row pf-free"><span class="ios-t">${p.nguoi_than}</span></div></li>` : ''}
+        <li><button type="button" class="ios-row" data-pf-link><span class="ios-ic">${icon('link')}</span><span class="ios-t">Nối với người khác<small>vd: ${goi(p)} là bố của …</small></span></button></li></ul>
+      <h4 class="ios-g">Điều mới biết</h4>
+      <div class="pf-add"><textarea rows="2" placeholder="Vừa biết thêm gì về ${goi(p)}?"></textarea><div class="pf-add-row"><label class="btn btn-ghost sm">${icon('camera')}<input type="file" accept="image/*" multiple hidden></label><span class="pf-files"></span><span class="spacer"></span><button type="button" class="btn btn-primary" data-pf-note>Lưu</button></div></div>
+      ${gn.length ? html`<ol class="pf-tl">${gn.map((g) => html`<li><time>${g.ngay ? fmtDate(g.ngay) : ''}</time><p>${g.noi_dung}</p>${ciPhotos(g)}${(g.nguoi_ids || []).length > 1 ? html`<small>cùng ${(g.nguoi_ids || []).filter((x) => x !== id).map((x) => goi(store.get('nguoi', x))).join(', ')}</small>` : ''}<button type="button" class="link pf-del" data-pf-del="${g.id}">xóa</button></li>`)}</ol>` : ''}
+      ${met.length ? html`<h4 class="ios-g">Từng gặp ở</h4><ul class="ios-list">${met.slice(0, 10).map((c) => { const d = store.get('dia_diem', c.dia_diem_id); return html`<li><button type="button" class="ios-row" data-pf-open="dia_diem/${c.dia_diem_id}"><span class="ios-ic">${icon('place')}</span><span class="ios-t">${d ? d.ten : '?'}<small>${String(c.luc || '').slice(0, 10)}${c.ghi_chu ? ' · ' + c.ghi_chu : ''}</small></span></button></li>`; })}</ul>` : ''}
+      ${p.gap_lan_dau ? html`<p class="hint">Quen nhau: ${p.gap_lan_dau}</p>` : ''}
+      ${p.ghi_chu ? html`<p class="pf-note">${p.ghi_chu}</p>` : ''}`.__raw;
+    wire();
+  };
+  const files = [];
+  const wire = () => {
+    box.querySelector('[data-pf-edit]').onclick = () => { closeSheet(); setTimeout(() => openRecord('nguoi', id), 200); };
+    const pc = box.querySelector('[data-pf-contact]'); if (pc) pc.onclick = () => fillFromContacts(id).then(draw);
+    box.querySelectorAll('[data-pf-go]').forEach((b) => (b.onclick = () => { if (b.dataset.pfGo) openPerson(b.dataset.pfGo); }));
+    box.querySelectorAll('[data-pf-open]').forEach((b) => (b.onclick = () => document.dispatchEvent(new CustomEvent('bnth-open', { detail: b.dataset.pfOpen }))));
+    box.querySelectorAll('[data-pf-unrel]').forEach((b) => (b.onclick = async () => { await store.archive('quan_he', b.dataset.pfUnrel).catch(errorToast); draw(); }));
+    box.querySelectorAll('[data-pf-del]').forEach((b) => (b.onclick = async () => { const gid = b.dataset.pfDel; await store.archive('ghi_nho', gid).catch(errorToast); toast('Đã xóa (lưu trữ)', { actionLabel: 'Hoàn tác', onAction: () => store.restore('ghi_nho', gid).then(draw) }); draw(); }));
+    box.querySelector('[data-pf-link]').onclick = () => linkSheet(id, draw);
+    const fi = box.querySelector('.pf-add input[type=file]');
+    fi.onchange = () => { files.push(...fi.files); box.querySelector('.pf-files').textContent = files.length + ' ảnh'; };
+    box.querySelector('[data-pf-note]').onclick = async () => {
+      const t = box.querySelector('.pf-add textarea').value.trim(); if (!t) return;
+      try {
+        const g = await store.createRec('ghi_nho', { nguoi_ids: [id], ngay: today(), noi_dung: t });
+        if (files.length && g) await addPhotos(g.id, files.splice(0), 'ghi_nho');
+        draw();
+      } catch (e) { errorToast(e); }
+    };
+  };
+  draw();
+  openSheet(box, { title: goi(n) });
+  const unsub = store.subscribe(() => { if (!box.isConnected) return unsub(); if (!box.contains(document.activeElement)) draw(); });
+}
+
+/** Nối hai người: "<A> là <…> của <B>" (chọn chiều bằng nút đảo). */
+function linkSheet(id, done) {
+  const box = document.createElement('div');
+  const p = store.get('nguoi', id);
+  let flip = false;
+  const pp = peoplePicker();
+  box.innerHTML = html`<p class="hint">Chọn người kia (gõ tên; chưa có thì tạo nhanh), rồi điền quan hệ.</p>
+    <div class="lk-pick"></div>
+    <div class="lk-sent"><span class="lk-a"></span> là <input class="lk-la" list="lk-sug" placeholder="vợ, con, bố, em…"> của <span class="lk-b"></span></div>
+    <datalist id="lk-sug">${['vợ', 'chồng', 'con', 'bố', 'mẹ', 'anh', 'chị', 'em', 'bạn', 'sếp', 'đồng nghiệp', 'bạn học', 'hàng xóm', 'người yêu', 'thông gia'].map((x) => html`<option value="${x}">`)}</datalist>
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-flip>⇄ Đảo chiều</button><span class="spacer"></span><button type="button" class="btn btn-primary" data-save>Nối</button></div>`.__raw;
+  box.querySelector('.lk-pick').appendChild(pp.el);
+  const other = () => store.get('nguoi', pp.get()[0] || '');
+  const sent = () => { const o = other(); box.querySelector('.lk-a').textContent = flip ? goi(o) || '…' : goi(p); box.querySelector('.lk-b').textContent = flip ? goi(p) : goi(o) || '…'; };
+  pp.el.addEventListener('click', () => setTimeout(sent, 50));
+  box.querySelector('[data-flip]').onclick = () => { flip = !flip; sent(); };
+  sent();
+  const sh = openSheet(box, { title: 'Nối với người khác' });
+  box.querySelector('[data-save]').onclick = async () => {
+    const o = other(), la = box.querySelector('.lk-la').value.trim();
+    if (!o || !la) { toast('Chọn người và điền quan hệ', { kind: 'error' }); return; }
+    try {
+      await store.create('quan_he', flip ? { nguoi_id: o.id, la, voi_id: id } : { nguoi_id: id, la, voi_id: o.id });
+      sh.close(); setTimeout(() => openPerson(id), 220);
+    } catch (e) { errorToast(e); }
+  };
+}
+
+// ---------------- Ghi về người (từ nút ＋) ----------------
+export function openPersonNote(prefillText = '', personId = '') {
+  const box = document.createElement('div');
+  const pp = peoplePicker(personId ? [personId] : []);
+  box.innerHTML = html`<label class="ci-lab">Về ai</label><div class="pn-pp"></div>
+    <textarea class="pn-t" rows="3" placeholder="vd: thích uống cà phê sáng ở quán Cộng; vợ làm ở Phù Ninh">${prefillText}</textarea>
+    <div class="pf-add-row"><label class="btn btn-ghost sm">${icon('camera')} Ảnh<input type="file" accept="image/*" multiple hidden></label><span class="pn-files"></span></div>
+    <p class="hint">Sở thích, tính cách cố định thì nên thêm thẳng vào hồ sơ (nút Sửa); điều mới biết thì ghi ở đây, có ngày.</p>
+    <div class="form-actions"><span class="spacer"></span><button type="button" class="btn btn-primary" data-save>Lưu</button></div>`.__raw;
+  box.querySelector('.pn-pp').appendChild(pp.el);
+  const files = [];
+  const fi = box.querySelector('input[type=file]');
+  fi.onchange = () => { files.push(...fi.files); box.querySelector('.pn-files').textContent = files.length + ' ảnh'; };
+  const sh = openSheet(box, { title: 'Ghi về người' });
+  box.querySelector('[data-save]').onclick = async () => {
+    const ids = pp.get(), t = box.querySelector('.pn-t').value.trim();
+    if (!ids.length || !t) { toast('Chọn người và ghi nội dung', { kind: 'error' }); return; }
+    try {
+      const g = await store.createRec('ghi_nho', { nguoi_ids: ids, ngay: today(), noi_dung: t });
+      if (files.length && g) await addPhotos(g.id, files, 'ghi_nho');
+      sh.close();
+      toast('Đã ghi về ' + ids.map((x) => goi(store.get('nguoi', x))).join(', '), { kind: 'ok', actionLabel: 'Mở hồ sơ', onAction: () => openPerson(ids[0]) });
+    } catch (e) { errorToast(e); }
+  };
+  setTimeout(() => (personId ? box.querySelector('.pn-t') : pp.el.querySelector('input'))?.focus(), 250);
+}
+
+/** Câu gõ tự do bắt đầu bằng tên một người quen ("sếp Đại thích cf sáng") → người đó. */
+export function personInText(text) {
+  const f = fold(text).trim();
+  if (f.length < 4) return null;
+  let best = null;
+  store.all('nguoi').forEach((n) => [n.ten_goi, n.ten].filter(Boolean).forEach((nm) => {
+    const k = fold(nm); if (k.length >= 3 && f.startsWith(k + ' ') && (!best || k.length > best.k.length)) best = { n, k };
+  }));
+  return best?.n || null;
+}
+export { raw };

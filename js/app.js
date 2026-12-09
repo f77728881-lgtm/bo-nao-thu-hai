@@ -13,7 +13,7 @@ import * as V from './views.js';
 import { openRecord } from './form.js';
 import { parse } from './quickadd.js';
 import { notesView, bindNotes, openNote } from './notes.js';
-import { travelView, bindTravel, openTrip } from './travel.js';
+import { travelView, bindTravel, openTrip, setTravelTab } from './travel.js';
 import { settingsView, bindSettings, applyPrefs } from './settings.js';
 import { captureShare, handlePendingShare } from './share.js';
 import { journalView, bindJournal, openReview } from './review.js';
@@ -27,6 +27,9 @@ import { openWeekly, weeklyView } from './weekly.js';
 import { openHabitWizard, openChain } from './habitwizard.js';
 import { startPhotoQueue } from './photos.js';
 import { paraView, bindPara } from './para.js';
+import { iconHtml } from './icons.js';
+import { placesView, bindPlaces, openCheckIn, setPlaceSub } from './places.js';
+import { peopleView, bindPeople, openPerson, openPersonNote, personInText } from './nguoi.js';
 import { openMarket } from './market.js';
 import { openAsk } from './claude.js';
 import { tasksView, bindTasks, openTaskList } from './tasks.js';
@@ -42,6 +45,8 @@ const ROUTES = {
   'hom-nay': () => V.todayView(),
   'ghi-chu': () => notesView(),
   'hanh-trinh': () => travelView(),
+  'dia-diem': () => placesView(),
+  nguoi: () => peopleView(),
   'cai-dat': () => settingsView(),
   'ren-luyen': () => trainingView(),
   'nhat-ky': () => journalView(),
@@ -95,6 +100,7 @@ function render() {
   // Giữ các mục đang mở (<details>) khi vẽ lại cùng trang: nhận diện bằng chữ ở dòng tóm tắt.
   const openKeys = document.body.dataset.lastRoute === route ? new Set([...main.querySelectorAll('details[open] > summary')].map(sumKey)) : new Set();
   const newRoute = document.body.dataset.lastRoute !== route;
+  if (newRoute && route === 'dia-diem') setPlaceSub(''); // bấm Địa điểm ở thanh dưới: về trang chính
   document.body.dataset.lastRoute = route;
   main.innerHTML = view(arg).__raw;
   if (newRoute) { main.classList.remove('view-enter'); void main.offsetWidth; main.classList.add('view-enter'); } // hiện dần khi đổi màn
@@ -102,6 +108,8 @@ function render() {
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === route || (route === 'bang' && a.dataset.route === 'them') || ((route === 'ma-tran' || route === 'kanban') && a.dataset.route === 'viec')));
   if (route === 'ghi-chu') bindNotes(main, render);
   if (route === 'hanh-trinh') bindTravel(main, render);
+  if (route === 'dia-diem') bindPlaces(main, render, (k) => { setTravelTab(k); location.hash = '#/hanh-trinh'; });
+  if (route === 'nguoi') bindPeople(main, render);
   if (route === 'cai-dat') bindSettings(main, render);
   if (route === 'ren-luyen') bindTraining(main, render);
   if (route === 'nhat-ky') bindJournal(main);
@@ -181,7 +189,7 @@ document.addEventListener('click', async (e) => {
     if (tip.matches('[data-ask-tip-off]')) { localStorage.setItem('bnth.askTip', today()); tip.closest('.ask-tip')?.remove(); return; }
     searchQ = tip.dataset.askGo; location.hash = '#/tim'; return;
   }
-  const t = e.target.closest('[data-top-add],[data-cal-layer],[data-doc-area],[data-rm-goto],[data-ask-open],[data-market],[data-rc],[data-read-start],[data-read-pages],[data-weather],[data-habit-new],[data-chain],[data-weekly],[data-habit-mini],[data-today-tab],[data-stat],[data-weather-loc],[data-flash],[data-review],[data-habit-toggle],[data-session],[data-trip],[data-lunar],[data-toggle-task],[data-open],[data-new],[data-task-mode],[data-doc-filter],[data-cal-day],[data-cal-nav],[data-cal-today],#sync-status,#fab');
+  const t = e.target.closest('[data-top-add],[data-cal-layer],[data-doc-area],[data-rm-goto],[data-ask-open],[data-market],[data-rc],[data-read-start],[data-read-pages],[data-weather],[data-habit-new],[data-chain],[data-weekly],[data-habit-mini],[data-today-tab],[data-stat],[data-weather-loc],[data-flash],[data-review],[data-habit-toggle],[data-session],[data-trip],[data-lunar],[data-toggle-task],[data-open],[data-new],[data-task-mode],[data-doc-filter],[data-cal-day],[data-cal-nav],[data-cal-today],#sync-status,#fab,[data-nav-plus]');
   if (!t) return;
   if (t.closest('.sheet') && !t.matches('[data-toggle-task], .lk')) return; // trong biểu mẫu tự xử lý (trừ liên kết “Liên quan”)
   if (t.matches('[data-toggle-task]')) {
@@ -244,7 +252,7 @@ document.addEventListener('click', async (e) => {
     if (!Auth.valid() && !isDemo()) { Auth.refresh(); return; }
     gcal.refresh(); store.sync(); return;
   }
-  if (t.id === 'fab') { if (parseHash()[0] === 'ghi-chu') openNote(null); else openQuickAdd(); }
+  if (t.id === 'fab' || t.matches('[data-nav-plus]')) { if (parseHash()[0] === 'ghi-chu') openNote(null); else openQuickAdd(); }
 });
 
 document.addEventListener('change', (e) => {
@@ -285,8 +293,15 @@ const TYPE_LABEL = { viec: '✅ Việc', su_kien: '📅 Sự kiện', ghi_chu: '
 function openQuickAdd() {
   const box = document.createElement('div');
   box.className = 'quick';
-  box.innerHTML = `<div class="qa-wrap"><textarea id="qa-input" rows="2" placeholder="Ví dụ: mai 9h họp giao ban @phòng họp #đào tạo !gấp" enterkeyhint="done"></textarea>${micButton('qa-input')}</div>
+  box.innerHTML = `<div class="qa-tiles">
+      <button type="button" class="qa-tile" data-qt="ci">${iconHtml('place')}<b>Check-in</b></button>
+      <button type="button" class="qa-tile" data-qt="ng">${iconHtml('user')}<b>Ghi về người</b></button>
+      <button type="button" class="qa-tile" data-qt="viec">${iconHtml('task')}<b>Việc</b></button>
+      <button type="button" class="qa-tile" data-qt="ghi_chu">${iconHtml('note')}<b>Ghi chú</b></button>
+    </div>
+    <div class="qa-wrap"><textarea id="qa-input" rows="2" placeholder="Ví dụ: mai 9h họp giao ban @phòng họp #đào tạo !gấp" enterkeyhint="done"></textarea>${micButton('qa-input')}</div>
     <div class="qa-types">${Object.entries(TYPE_LABEL).map(([k, l]) => `<button type="button" class="chip" data-qa-type="${k}">${l}</button>`).join('')}</div>
+    <div class="qa-person"></div>
     <div class="qa-preview" aria-live="polite"></div>
     <p class="hint">Hiểu: hôm nay, mai, mốt, thứ 6, thứ 3 tuần sau, cuối tuần, 25/12 · 9h, 14h30, 3h chiều · 2 tiếng, 45p · #lĩnh vực · !gấp !qt · @địa điểm · tiền tố “việc:”, “ghi chú:”</p>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-qa-full>Mở biểu mẫu đầy đủ</button><span class="spacer"></span><button type="button" class="btn btn-primary" data-qa-save>Thêm</button></div>`;
@@ -306,6 +321,24 @@ function openQuickAdd() {
       ? `<b>${esc(parsed.title || input.value)}</b> ${c.map((x) => `<span class="tag">${esc(x)}</span>`).join(' ')}`
       : '';
   };
+  // Gõ bắt đầu bằng tên người quen ("sếp Đại thích cf sáng") → gợi ý ghi vào hồ sơ người đó.
+  const personHint = () => {
+    const p = personInText(input.value);
+    box.querySelector('.qa-person').innerHTML = p ? `<button type="button" class="chip on" data-qa-person="${p.id}">${iconHtml('user')} Ghi vào hồ sơ ${esc(p.ten_goi || p.ten)}</button>` : '';
+  };
+  input.addEventListener('input', personHint);
+  box.querySelector('.qa-person').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-qa-person]'); if (!b) return;
+    const t = input.value.trim(); sheet.close();
+    try { await store.create('ghi_nho', { nguoi_ids: [b.dataset.qaPerson], ngay: today(), noi_dung: t }); toast('Đã ghi vào hồ sơ', { kind: 'ok', actionLabel: 'Mở', onAction: () => openPerson(b.dataset.qaPerson) }); } catch (err) { errorToast(err); }
+  });
+  box.querySelectorAll('[data-qt]').forEach((b) => b.addEventListener('click', () => {
+    const k = b.dataset.qt;
+    if (k === 'ci') { sheet.close(); setTimeout(() => openCheckIn(), 200); return; }
+    if (k === 'ng') { const t = input.value.trim(); sheet.close(); setTimeout(() => openPersonNote(t), 200); return; }
+    forced = k; update(); input.focus();
+    box.querySelectorAll('[data-qt]').forEach((x) => x.classList.toggle('on', x === b));
+  }));
   input.addEventListener('input', update);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); } });
   box.querySelectorAll('[data-qa-type]').forEach((b) => b.addEventListener('click', () => { forced = b.dataset.qaType; update(); input.focus(); }));
@@ -351,7 +384,7 @@ function openTarget(target, fromSheet, isBack = false) {
   const [table, id] = target.split('/');
   if (!isBack) { if (fromSheet && curOpen && curOpen !== target) backStack.push(curOpen); else if (!fromSheet) backStack = []; }
   curOpen = target;
-  if (table === 'ban_tin') openBanTin(id); else if (table === 'ghi_chu') openNote(id); else if (table === 'sach') openBook(id); else if (table === 'chuyen_di') openTrip(id); else if (table === 'lo_trinh') openProgram(id); else if (table === 'buoi_hoc') openSession(id); else openRecord(table, id);
+  if (table === 'ban_tin') openBanTin(id); else if (table === 'ghi_chu') openNote(id); else if (table === 'sach') openBook(id); else if (table === 'chuyen_di') openTrip(id); else if (table === 'nguoi') openPerson(id); else if (table === 'lo_trinh') openProgram(id); else if (table === 'buoi_hoc') openSession(id); else openRecord(table, id);
   const head = [...document.querySelectorAll('.sheet-wrap:not(.closing) .sheet-head')].pop();
   if (head && backStack.length && !head.querySelector('[data-back]')) {
     const b = document.createElement('button');

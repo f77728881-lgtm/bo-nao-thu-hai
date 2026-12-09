@@ -66,14 +66,14 @@ const listeners = new Set();
 export const onPhotos = (fn) => listeners.add(fn);
 const emit = () => listeners.forEach((fn) => fn());
 
-/** Thêm ảnh cho một ghi chú đã có id. */
-export async function addPhotos(noteId, files) {
+/** Thêm ảnh cho một bản ghi đã có id (mặc định ghi chú; check-in, ghi nhớ về người cũng dùng trường anh). */
+export async function addPhotos(noteId, files, table = 'ghi_chu') {
   let n = 0;
   for (const f of files) {
     if (!/^image\//.test(f.type) && !/\.(heic|heif)$/i.test(f.name || '')) continue;
     try {
       const { full, thumb } = await compress(f);
-      const item = { lid: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, noteId, full, thumb, at: Date.now() };
+      const item = { lid: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, noteId, table, full, thumb, at: Date.now() };
       await qPut(item); cache.push(item); n++;
     } catch (e) { toast('Không đọc được ảnh ' + (f.name || '') + '. Thử chụp lại hoặc chọn ảnh JPG/PNG.', { kind: 'error' }); }
   }
@@ -111,7 +111,8 @@ export function process() {
     cache = await qAll();
     for (const item of [...cache].sort((a, b) => a.at - b.at)) {
       const realId = store.tmpMap.get(item.noteId) || item.noteId;
-      const note = store.get('ghi_chu', realId);
+      const tb = item.table || 'ghi_chu';
+      const note = store.get(tb, realId);
       if (!note || String(realId).startsWith('tmp-')) continue;
       let id;
       try {
@@ -128,8 +129,8 @@ export function process() {
         if (e.code === 'QUA_LON' || e.code === 'SAI_DINH_DANG') { await qDel(item.lid); toast(e.message, { kind: 'error' }); continue; }
         break; // mất mạng / lỗi tạm: để lần sau
       }
-      const cur = store.get('ghi_chu', realId);
-      await store.update('ghi_chu', realId, { anh: [...(cur?.anh || []), id] }).catch(() => {});
+      const cur = store.get(tb, realId);
+      await store.update(tb, realId, { anh: [...(cur?.anh || []), id] }).catch(() => {});
       await qDel(item.lid);
       cache = cache.filter((x) => x.lid !== item.lid);
       if (pendingUrls.has(item.lid)) { URL.revokeObjectURL(pendingUrls.get(item.lid)); pendingUrls.delete(item.lid); }

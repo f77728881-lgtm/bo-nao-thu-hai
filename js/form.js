@@ -8,6 +8,7 @@ import { askBox } from './claude.js';
 import { PRESETS, tenLap } from './laplai.js';
 import { THANH_PHO, TINH_CU } from './diadanh.js';
 import { relatedHtml } from './links.js';
+import { placeVisitsHtml, ciPhotos } from './places.js';
 
 // Trường hiện trước, theo bảng (còn lại xếp sau, trong mục "Thêm").
 const PRIMARY = {
@@ -16,7 +17,10 @@ const PRIMARY = {
   su_kien: ['ten', 'bat_dau', 'ket_thuc', 'dia_diem', 'trang_thai', 'ket_qua', 'loai', 'mo_ta', 'nhac_truoc_phut'],
   ghi_chu: ['tieu_de', 'noi_dung', 'loai', 'nhan', 'ghim', 'url'],
   dia_diem: ['ten', 'dia_chi', 'loai', 'trang_thai', 'danh_gia', 'mon_nen_thu', 'ghi_chu', 'link_goc'],
-  nguoi: ['ten', 'don_vi', 'chuc_vu', 'dien_thoai', 'email', 'ghi_chu'],
+  nguoi: ['ten', 'ten_goi', 'quan_he', 'don_vi', 'chuc_vu', 'noi_o', 'so_thich', 'tinh_cach', 'nguoi_than', 'gap_lan_dau', 'dien_thoai', 'email', 'ghi_chu'],
+  check_in: ['dia_diem_id', 'luc', 'ghi_chu', 'nguoi_ids'],
+  ghi_nho: ['nguoi_ids', 'ngay', 'noi_dung', 'dia_diem_id'],
+  quan_he: ['nguoi_id', 'la', 'voi_id', 'ghi_chu'],
   du_an: ['ten', 'trang_thai', 'cau_hemingway', 'han', 'linh_vuc_id', 'ket_qua', 'mo_ta'],
   inbox: ['noi_dung', 'da_xu_ly'],
   linh_vuc: ['ten', 'nhom', 'bieu_tuong', 'thu_tu', 'mo_ta'],
@@ -32,10 +36,10 @@ const PRIMARY = {
 const CREATE = {
   viec: ['ten', 'han', 'lap_lai', 'gap', 'quan_trong', 'du_an_id'],
   van_ban: ['so_hieu', 'trich_yeu', 'han_xu_ly', 'vai_tro', 'link_doffice'],
-  dia_diem: ['ten', 'link_goc', 'dia_chi', 'loai', 'trang_thai', 'bua', 'mon'],
+  dia_diem: ['ten', 'loai', 'link_goc', 'trang_thai'],
   su_kien: ['ten', 'bat_dau', 'ket_thuc', 'dia_diem', 'loai'],
   ghi_chu: ['tieu_de', 'noi_dung', 'nhan'],
-  nguoi: ['ten', 'don_vi', 'chuc_vu', 'dien_thoai'],
+  nguoi: ['ten', 'ten_goi', 'quan_he', 'don_vi', 'so_thich'],
   du_an: ['ten', 'han', 'linh_vuc_id', 'ket_qua'],
   chuyen_di: ['ten', 'diem_den', 'tu_ngay', 'den_ngay', 'loai'],
   thoi_quen: ['ten', 'loai', 'gio_nhac', 'tan_suat', 'ban_2_phut', 'bieu_tuong']
@@ -284,7 +288,8 @@ function extraFor0(table, rec) {
     const done = tasks.filter((t) => t.trang_thai === 'Xong').length;
     return html`<section class="sub"><h4>Việc của dự án <span class="count">${done}/${tasks.length} xong</span> <button type="button" class="link" data-new-task>+ Thêm việc</button></h4></section>`;
   }
-  if (table === 'dia_diem') return placeTools(rec);
+  if (table === 'dia_diem') return html`${placeTools(rec)}${placeVisitsHtml(rec)}`;
+  if (table === 'check_in') return ciPhotos(rec);
   if (table === 'su_kien') {
     return html`<section class="sub"><h4>Thao tác</h4><div class="chips">
       ${rec.trang_thai !== 'Đã diễn ra' ? html`<button type="button" class="chip" data-ev="done">✅ Đã diễn ra</button>` : ''}

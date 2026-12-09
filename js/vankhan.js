@@ -226,7 +226,7 @@ function editTinChu(rerender) {
       const v = wrap.querySelector('textarea').value.trim(); if (!v) return;
       try {
         if (n) await store.update('ghi_chu', n.id, { noi_dung: v });
-        else await store.createRec('ghi_chu', { tieu_de: TC_TITLE, noi_dung: v, nhan: ['van-khan'] });
+        else await store.createRec('ghi_chu', { tieu_de: TC_TITLE, noi_dung: v, nhan: ['#2_Life', 'Văn khấn'] }); // đã xếp vào Tài nguyên, không nằm ở Cần xếp
         sh.close?.(); toast('Đã lưu thông tin tín chủ', { kind: 'ok' }); rerender();
       } catch (e) { errorToast(e); }
     };
@@ -267,17 +267,29 @@ function mocOut(root) {
 }
 
 // ---------------- Tìm, Hôm nay ----------------
-/** Từ khóa trong tên lịch/việc → mục hướng dẫn (nhắc kèm khi có kế hoạch liên quan). */
+/** Từ khóa trong tên lịch/việc → mục hướng dẫn. So khớp CÓ DẤU (giỗ ≠ giờ, chùa ≠ chữa), cả từ, cụ thể trước chung sau. */
+const W = (s) => new RegExp('(?:^|[^\\p{L}\\d])(?:' + s + ')(?=$|[^\\p{L}\\d])', 'u');
 const LICH_KEYS = [
-  [/cai tang|sang cat|boc mo|boc ma|chuyen ma|di doi mo|di chuyen mo/, 'cai_tang'],
-  [/49 ngay|100 ngay|tuan chung that|gio dau|gio het|dai tuong|tieu tuong/, 'nha_co_tang'],
-  [/vieng|dam tang|dam ma|dam hieu|phung vieng|le tang|truy dieu|an tang|hoa tang|dua tang/, 'vieng_tang'],
-  [/\bgio\b|cung gio|ngay gio/, 'ngay_gio'],
-  [/tao mo|thanh minh|chap ma|tham mo/, 'tao_mo'],
-  [/le chua|di chua|\bchua\b|di le|le den|le phu/, 'le_chua']
+  [W('cải táng|sang cát|bốc mộ|bốc mả|chuyển mả|chuyển mộ|di dời mộ|di chuyển mộ|xây mộ'), 'cai_tang'],
+  [W('49 ngày|100 ngày|chung thất|tốt khốc|giỗ đầu|giỗ hết|đại tường|tiểu tường|đám hiếu|nhà có tang'), 'nha_co_tang'],
+  [W('viếng|đám tang|đám ma|phúng viếng|lễ tang|lễ truy điệu|an táng|hỏa táng|đưa tang|tang lễ'), 'vieng_tang'],
+  [W('giỗ|cúng giỗ|ngày giỗ'), 'ngay_gio'],
+  [W('tảo mộ|thanh minh|chạp mả|thăm mộ|ra mộ'), 'tao_mo'],
+  [W('ông công|ông táo|táo quân'), 'ong_tao'],
+  [W('tất niên'), 'tat_nien'],
+  [W('giao thừa|đêm 30|trừ tịch'), 'giao_thua'],
+  [W('hóa vàng|hoá vàng'), 'hoa_vang'],
+  [W('rằm tháng giêng|nguyên tiêu'), 'ram_gieng'],
+  [W('vu lan|rằm tháng bảy|rằm tháng 7|cúng cô hồn|cúng chúng sinh'), 'vu_lan'],
+  [W('trung thu|cơm mới'), 'trung_thu'],
+  [W('đoan ngọ|tết diệt sâu bọ'), 'doan_ngo'],
+  [W('hàn thực|bánh trôi'), 'han_thuc'],
+  [W('ăn tết|về quê ăn tết|tết nguyên đán|mùng 1 tết|mồng 1 tết|chúc tết'), 'mung1_tet'],
+  [W('đi chùa|lễ chùa|chùa|lễ đền|đi đền|lễ phủ|đi lễ|dâng hương|dâng sao|giải hạn'), 'le_chua'],
+  [W('rằm|mùng 1|mồng 1|mùng một|cúng'), 'soc_vong']
 ];
 export function guideFor(title) {
-  const f = ' ' + fold(title || '') + ' ';
+  const f = ' ' + String(title || '').normalize('NFC').toLowerCase() + ' ';
   const k = LICH_KEYS.find(([re]) => re.test(f));
   return k ? byId(k[1]) : null;
 }

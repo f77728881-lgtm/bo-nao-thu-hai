@@ -4,6 +4,7 @@ import { call, isDemo } from './api.js';
 import { html, raw, esc, fold, fmtDate, today } from './util.js';
 import { openSheet, closeSheet, toast, errorToast, onTyping } from './ui.js';
 import { unitStats } from './ask.js';
+import { dbView, bindDb } from './danhba_hrms.js';
 
 const KEY = 'bnth.ns';
 let st = null;            // { du_lieu, cau_hinh, ket_noi, ket_noi_luc, ket_noi_loi }
@@ -272,13 +273,13 @@ export function hrView(rerender) {
   else if (st && !loading && (!st.__luc || Date.now() - st.__luc > 60e3)) { st.__luc = Date.now(); load(rerender); }
   const d = st?.du_lieu || {};
   const warn = secretWarn();
-  const bodyOf = { bien_dong: bienDong, co_cau: coCau, tham_dinh: thamDinh }[tab] || bienDong;
+  const bodyOf = { bien_dong: bienDong, co_cau: coCau, tham_dinh: thamDinh, danh_ba: dbView }[tab] || bienDong;
   return html`<header class="page-head"><h1>Nhân sự</h1>
       <div class="hr-head-acts"><button class="icon-btn" data-hr-refresh title="Tải ngay từ OneDrive" aria-label="Tải ngay">↻</button><button class="icon-btn" data-hr-connect title="Nguồn số liệu" aria-label="Nguồn số liệu">⚙︎</button></div></header>
     ${d.cap_nhat ? html`<p class="hr-src top">Cập nhật ${when(d.cap_nhat)} · ${d.nguon === 'mac' ? `từ máy Mac${d.may ? ' ' + d.may : ''}, tự gửi khi tệp đổi` : 'tự tải 8:10 và 14:10'}</p>` : ''}
     ${st?.ket_noi_loi ? html`<p class="hr-err" data-hr-connect>${st.ket_noi_loi}</p>` : ''}
     ${warn !== null ? html`<p class="hr-err" data-hr-connect>Mật khẩu ứng dụng Azure ${warn < 0 ? 'đã hết hạn' : `còn ${warn} ngày`} — chạm để xem cách gia hạn.</p>` : ''}
-    <div class="seg hr-tabs">${[['bien_dong', 'Biến động'], ['co_cau', 'Cơ cấu'], ['tham_dinh', 'Thẩm định']].map(([k, l]) => html`<button class="${tab === k ? 'on' : ''}" data-hr-tab="${k}">${l}</button>`)}</div>
+    <div class="seg hr-tabs">${[['bien_dong', 'Biến động'], ['co_cau', 'Cơ cấu'], ['tham_dinh', 'Thẩm định'], ['danh_ba', 'Danh bạ']].map(([k, l]) => html`<button class="${tab === k ? 'on' : ''}" data-hr-tab="${k}">${l}</button>`)}</div>
     ${bodyOf(d[tab])}`;
 }
 
@@ -303,6 +304,7 @@ export function bindHr(main, rerender) {
   main.querySelector('[data-hr-month]')?.addEventListener('change', (e) => { month = e.target.value; rerender(); });
   main.querySelector('[data-hr-unit]')?.addEventListener('change', (e) => { unit = e.target.value; localStorage.setItem('bnth.nsUnit', unit); rerender(); });
   bindRows(main, rerender);
+  if (tab === 'danh_ba') bindDb(main, rerender);
 }
 function bindRows(root, rerender) {
   root.querySelectorAll('[data-hr-td]').forEach((b) => b.addEventListener('click', () => { tdFilter = b.dataset.hrTd; rerender(); }));

@@ -5,6 +5,7 @@ import { html, fold, today, fmtDate } from './util.js';
 import { toast, errorToast } from './ui.js';
 import { icon } from './icons.js';
 import { phongThuy, thanSoHoc, SO_Y_NGHIA, MAU_TINH_CACH, parseBirth } from './phongthuy.js';
+import { hrLineOf } from './danhba_hrms.js';
 
 export const isBoss = (n) => !!n && (n.quan_he === 'Sếp' || /giam doc|truong|pho |chu tich|bi thu|tong giam/.test(' ' + fold(n.chuc_vu) + ' '));
 
@@ -129,10 +130,12 @@ function ggCard(x, i) {
   const local = findLocal(x);
   const b = parseBirth(x.ngay_sinh);
   const priv = maNs(x) || x.cccd || (x.dia_chi || []).length || (x.them || []).length || x.ghi_chu;
+  const hr = hrLineOf(x);
   return html`<article class="gg-card">
     <div class="gg-top"><span class="pp-av av-blue">${(String(x.ten).trim().split(/\s+/).pop() || '?').charAt(0).toUpperCase()}</span>
       <div class="gg-main"><b>${x.ten}</b><small>${[x.chuc_vu, x.don_vi, x.cong_ty].filter(Boolean).join(' · ')}</small>
-        ${pt ? html`<small class="gg-pt">${ptLine(pt)}</small>` : b.m ? html`<small class="gg-pt">Sinh nhật ${b.d}/${b.m}</small>` : ''}</div></div>
+        ${pt ? html`<small class="gg-pt">${ptLine(pt)}</small>` : b.m ? html`<small class="gg-pt">Sinh nhật ${b.d}/${b.m}</small>` : ''}
+        ${hr ? html`<small class="gg-pt">${hr}</small>` : ''}</div></div>
     ${pt ? ptColors(pt) : ''}
     <div class="gg-acts">
       ${(x.dien_thoai || []).slice(0, 2).map((d) => html`<a class="btn btn-ghost sm" href="tel:${digits(d)}">${icon('phone')} ${d}</a>`)}
@@ -162,7 +165,10 @@ function privHtml(x) {
 }
 
 /** Lưu (hoặc cập nhật) người từ danh bạ Google vào Người quen: không lấy CCCD, địa chỉ, ghi chú. */
+const noiLamViec = (x) => (x.cong_ty && !/^cong ty dien luc phu tho$/.test(fold(x.cong_ty)) ? x.cong_ty : x.don_vi || x.cong_ty || '');
+
 export async function saveContact(x, extra = {}) {
+  x = { ...x, don_vi: noiLamViec(x) };
   const b = parseBirth(x.ngay_sinh);
   const birth = b.y && b.m ? { ngay_sinh: x.ngay_sinh } : b.y ? { nam_sinh: b.y } : {};
   const local = findLocal(x);

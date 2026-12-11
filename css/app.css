@@ -1919,10 +1919,12 @@ html[data-skin="luoi"] .nav-plus { background: var(--primary); color: var(--prim
 .ft-mini > span { color: var(--muted); } .ft-mini > span:not(:first-child) { margin-left: 8px; }
 .ft-note { font-size: .74rem; }
 .gg { margin-top: 18px; } .gg .ios-g .ic { width: 14px; height: 14px; vertical-align: -2px; }
-.gg-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.gg-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
 .gg-body > .hint { grid-column: 1 / -1; }
 .gg-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--surface); }
-.gg-top { display: flex; gap: 10px; align-items: flex-start; }
+.gg-card .gg-top { display: flex; gap: 10px; align-items: flex-start; }
+/* Khung "Danh bạ Google" đầu kết quả tìm: tiêu đề trên, thẻ dưới như các nhóm khác (không xếp ngang). */
+section.gg.gg-top { display: block; }
 .gg-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; } .gg-main small { color: var(--muted); font-size: .8rem; }
 .gg-main .gg-pt { color: var(--accent, var(--primary)); }
 .gg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; } .gg-acts .ic { width: 14px; height: 14px; }

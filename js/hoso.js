@@ -4,7 +4,7 @@ import { call } from './api.js';
 import { html, fold, today, fmtDate } from './util.js';
 import { toast, errorToast } from './ui.js';
 import { icon } from './icons.js';
-import { phongThuy, thanSoHoc, SO_Y_NGHIA, MAU_TINH_CACH, parseBirth } from './phongthuy.js';
+import { phongThuy, thanSoHoc, SO_Y_NGHIA, MAU_TINH_CACH, parseBirth, TINH_CACH_CHI, namTuTen } from './phongthuy.js';
 import { hrLineOf } from './danhba_hrms.js';
 
 export const isBoss = (n) => !!n && (n.quan_he === 'Sếp' || /giam doc|truong|pho |chu tich|bi thu|tong giam/.test(' ' + fold(n.chuc_vu) + ' '));
@@ -126,17 +126,18 @@ export function findLocal(x) {
 }
 
 function ggCard(x, i) {
-  const pt = phongThuy(x);
+  const pt = phongThuy({ ...x, nam_sinh: x.nam_sinh || namTuTen(x.ten) });
   const local = findLocal(x);
   const b = parseBirth(x.ngay_sinh);
   const priv = maNs(x) || x.cccd || (x.dia_chi || []).length || (x.them || []).length || x.ghi_chu;
   const hr = hrLineOf(x);
   return html`<article class="gg-card">
     <div class="gg-top"><span class="pp-av av-blue">${(String(x.ten).trim().split(/\s+/).pop() || '?').charAt(0).toUpperCase()}</span>
-      <div class="gg-main"><b>${x.ten}</b><small>${[x.chuc_vu, x.don_vi, x.cong_ty].filter(Boolean).join(' · ')}</small>
-        ${pt ? html`<small class="gg-pt">${ptLine(pt)}</small>` : b.m ? html`<small class="gg-pt">Sinh nhật ${b.d}/${b.m}</small>` : ''}
+      <div class="gg-main"><b>${x.ten}${pt ? html` <span class="gg-cc">${namTuTen(x.ten) ? '' : pt.birth.y + ' '}${pt.canChi}</span>` : ''}</b><small>${[x.chuc_vu, x.don_vi, x.cong_ty].filter(Boolean).join(' · ')}</small>
+        ${pt ? html`<small class="gg-pt">${[pt.tuoi ? pt.tuoi.duong + ' tuổi' : '', 'mệnh ' + pt.menh.ten + (pt.menh.ten.endsWith(pt.hanh) ? '' : ' (' + pt.hanh + ')')].filter(Boolean).join(' · ')}</small>` : b.m ? html`<small class="gg-pt">Sinh nhật ${b.d}/${b.m}</small>` : ''}
         ${hr ? html`<small class="gg-pt">${hr}</small>` : ''}</div></div>
     ${pt ? ptColors(pt) : ''}
+    ${pt && TINH_CACH_CHI[pt.chi] ? html`<p class="gg-tc"><span>Tính cách · tuổi ${pt.chi}</span>${TINH_CACH_CHI[pt.chi]}</p>` : ''}
     <div class="gg-acts">
       ${(x.dien_thoai || []).slice(0, 2).map((d) => html`<a class="btn btn-ghost sm" href="tel:${digits(d)}">${icon('phone')} ${d}</a>`)}
       ${(x.email || []).slice(0, 1).map((e) => html`<a class="btn btn-ghost sm" href="mailto:${e}">${e}</a>`)}

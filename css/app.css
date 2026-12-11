@@ -2059,3 +2059,8 @@ button.hr-kpi { border: 0; font: inherit; color: var(--text); text-align: left; 
 button.hr-kpi.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .hr-tools .btn { flex: 1; }
 .hr-tabs button { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
+
+/* Thẻ danh bạ: can chi sau năm sinh, tính cách theo con giáp */
+.gg-main .gg-cc { font-weight: 600; color: var(--accent, var(--primary)); white-space: nowrap; }
+.gg-tc { margin: 6px 0 0; font-size: .82rem; line-height: 1.45; color: var(--text); }
+.gg-tc span { display: inline-block; margin-right: 6px; color: var(--muted); font-size: .76rem; }

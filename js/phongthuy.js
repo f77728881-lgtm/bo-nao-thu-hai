@@ -154,6 +154,24 @@ export function thanSoHoc(ngaySinh, ten) {
   return out;
 }
 
+// ---------------- Tính cách theo con giáp (dân gian, tham khảo) ----------------
+export const TINH_CACH_CHI = {
+  Tý: 'Nhanh nhạy, khéo xoay xở, tiết kiệm; giỏi nắm cơ hội.',
+  Sửu: 'Chăm chỉ, kiên nhẫn, đáng tin; làm chắc tay, ít nói.',
+  Dần: 'Mạnh mẽ, quyết đoán, dám nghĩ dám làm; thích dẫn dắt.',
+  Mão: 'Hòa nhã, tinh tế, cẩn trọng; giỏi giữ quan hệ.',
+  Thìn: 'Tự tin, nhiều hoài bão, năng nổ; có tố chất lãnh đạo.',
+  Tỵ: 'Sâu sắc, điềm tĩnh, khôn ngoan; suy tính kỹ trước khi làm.',
+  Ngọ: 'Nhiệt tình, phóng khoáng, thẳng thắn; thích tự do, làm nhanh.',
+  Mùi: 'Hiền hòa, chu đáo, giàu cảm xúc; trọng tình nghĩa.',
+  Thân: 'Thông minh, linh hoạt, hoạt bát; nhiều sáng kiến.',
+  Dậu: 'Ngăn nắp, chính xác, thẳng thắn; cầu toàn trong công việc.',
+  Tuất: 'Trung thực, trọng nghĩa, có trách nhiệm; bảo vệ người thân.',
+  Hợi: 'Thật thà, rộng lượng, lạc quan; dễ gần, chân thành.'
+};
+/** Năm sinh ghi ở đuôi tên danh bạ: "Nguyễn Văn A - 1978", "Nguyen Van A-1978". */
+export const namTuTen = (ten) => { const m = String(ten || '').match(/(?:^|[\s-])(19[2-9]\d|20[0-2]\d)\s*$/); return m ? +m[1] : null; };
+
 // ---------------- Màu tính cách (DISC) ----------------
 export const MAU_TINH_CACH = {
   'Đỏ': { hex: '#d84a3a', net: 'Quyết đoán, nhanh, hướng kết quả, thích kiểm soát.', cach: 'Vào thẳng vấn đề, đưa phương án và kết quả; tránh dài dòng.' },

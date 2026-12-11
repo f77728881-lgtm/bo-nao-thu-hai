@@ -1,6 +1,6 @@
 // Service worker: lưu sẵn khung app để mở được khi mất mạng. Dữ liệu nằm ở IndexedDB, không ở đây.
 // Đổi VERSION mỗi lần cập nhật giao diện để máy tải bản mới.
-const VERSION = 'bnth-v2.36.0';
+const VERSION = 'bnth-v2.36.1';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/notes.js', './js/settings.js', './js/icons.js', './js/share.js', './js/prompts.js', './js/training.js', './js/review.js', './js/travel.js', './js/places.js', './js/nguoi.js', './js/hoso.js', './js/phongthuy.js', './js/quanhe_text.js', './js/vankhan.js', './js/vankhan_data.js', './js/eventview.js', './js/lunar.js', './js/api.js', './js/config.js', './js/form.js', './js/quickadd.js', './js/store.js', './js/ui.js', './js/util.js', './js/views.js', './js/reading.js', './js/photos.js', './js/para.js', './js/market.js', './js/claude.js', './js/tasks.js', './js/hr.js', './js/danhba_hrms.js', './js/ask.js', './js/finance.js', './js/laplai.js', './js/diadanh.js', './js/extcal.js', './js/flashcards.js', './js/habitwizard.js', './js/weather.js', './js/weekly.js', './js/health.js', './js/lock.js', './js/voice.js', './js/inbox.js', './js/links.js', './js/bantin.js', './js/emojicon.js', './js/taskquick.js', './js/dnd.js', './js/md.js',

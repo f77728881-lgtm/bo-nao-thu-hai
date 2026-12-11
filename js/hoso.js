@@ -215,7 +215,10 @@ export function bindGg(root, openPerson) {
     if (!r.items.length) { sec.hidden = true; return; }
     sec.hidden = false;
     const more = r.items.length - 3;
-    body.innerHTML = html`${r.items.slice(0, 3).map(ggCard)}${more > 0 ? html`<div class="gg-rest" hidden>${r.items.slice(3).map((x, k) => ggCard(x, k + 3))}</div><button type="button" class="btn btn-ghost gg-morebtn" data-gg-more>Xem thêm ${more} người</button>` : ''}<p class="hint">Tra trực tiếp ${r.tong} liên hệ trong danh bạ Google${r.luc ? ', bản đọc lúc ' + r.luc.slice(11, 16) : ''}. Không lưu vào app.</p>`.__raw;
+    const note = r.nhanh ? 'Kết quả nhanh từ danh sách HRMS trong Bộ não · đang lấy số điện thoại từ Google…'
+      : r.loi_gg ? 'Kết quả từ danh sách HRMS trong Bộ não. ' + r.loi_gg
+      : `Tra trực tiếp ${r.tong} liên hệ trong danh bạ Google${r.luc ? ', bản đọc lúc ' + r.luc.slice(11, 16) : ''}. Không lưu vào app.`;
+    body.innerHTML = html`${r.items.slice(0, 3).map(ggCard)}${more > 0 ? html`<div class="gg-rest" hidden>${r.items.slice(3).map((x, k) => ggCard(x, k + 3))}</div><button type="button" class="btn btn-ghost gg-morebtn" data-gg-more>Xem thêm ${more} người</button>` : ''}<p class="hint">${note}</p>`.__raw;
     const mb = body.querySelector('[data-gg-more]');
     if (mb) mb.onclick = () => { body.querySelector('.gg-rest').hidden = false; mb.remove(); };
     body.querySelectorAll('[data-gg-pt],[data-gg-priv]').forEach((bt) => (bt.onclick = () => {
@@ -235,14 +238,37 @@ export function bindGg(root, openPerson) {
   ggOpen = q;
   ggTimer = setTimeout(async () => {
     if (!navigator.onLine) { show({ error: 'Đang ngoại tuyến: không tra được danh bạ Google.' }); return; }
-    let r;
-    try { const d = await call('danh_ba_google', { q }); r = { items: d.items || [], tong: d.tong, luc: d.luc }; ggCache.set(q, r); }
+    // Hai đường song song: bản gọn HRMS trong Bộ não (nhanh, hiện ngay) và Google Danh bạ (có số điện thoại, chậm hơn).
+    let xong = false;
+    const fastP = call('danh_ba_nhanh', { q }).then((d) => d.items || []).catch(() => []);
+    fastP.then((items) => { if (!xong && items.length && ggOpen === q && sec.isConnected) show({ items, nhanh: true }); });
+    let g;
+    try { const d = await call('danh_ba_google', { q }); g = { items: d.items || [], tong: d.tong, luc: d.luc }; }
     catch (e) {
       const m = String(e.message || e);
-      r = { error: /CHUA_BAT|People|scope|quyền|permission|LENH_KHONG/i.test(m + (e.code || '')) ? 'Danh bạ Google chưa được bật (cần dán bản mới vào Apps Script và cho phép quyền xem danh bạ).' : 'Không tra được danh bạ Google: ' + m };
+      g = { error: /CHUA_BAT|People|scope|quyền|permission|LENH_KHONG/i.test(m + (e.code || '')) ? 'Danh bạ Google chưa được bật (cần dán bản mới vào Apps Script và cho phép quyền xem danh bạ).' : 'Không tra được danh bạ Google: ' + m };
     }
+    xong = true;
+    const r = mergeGg(await fastP, g);
+    if (!r.error && !r.loi_gg) ggCache.set(q, r);
     if (ggOpen === q && sec.isConnected) show(r);
-  }, 700);
+  }, 400);
+}
+
+/**
+ * Ghép kết quả nhanh (bản gọn HRMS) với Google Danh bạ: cùng số hiệu thì lấy thẻ Google (có điện thoại),
+ * giữ thứ tự của kết quả nhanh; người chỉ có trong Google (liên hệ riêng) xếp sau.
+ */
+export function mergeGg(fast, g) {
+  fast = fast || [];
+  if (g.error) return fast.length ? { items: fast, loi_gg: g.error } : g;
+  const used = new Set(), items = [];
+  for (const x of fast) {
+    const m = g.items.find((y) => !used.has(y) && y.ma_ns && y.ma_ns === x.ma_ns);
+    if (m) { used.add(m); items.push({ ...m, them: (m.them || []).length ? m.them : x.them }); } else items.push(x);
+  }
+  for (const y of g.items) if (!used.has(y)) items.push(y);
+  return { items, tong: g.tong, luc: g.luc };
 }
 
 /** Tra danh bạ Google cho ô chọn người (có bộ đệm). Lỗi/ngoại tuyến → []. */

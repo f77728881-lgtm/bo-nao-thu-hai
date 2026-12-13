@@ -2138,3 +2138,7 @@ button.hr-kpi.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .pg-m { position: relative; }
 .pg-m .ph { width: 100%; aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: 10px; overflow: hidden; display: block; }
 .pg-m .ph img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Mốc 01/7/2025 */
+.hr-moc-of{font-weight:400;color:var(--muted,#888);font-size:.8em}
+.hr-moc-nap{cursor:pointer;display:inline-flex;align-items:center;justify-content:center}

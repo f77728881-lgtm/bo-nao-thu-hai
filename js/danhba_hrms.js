@@ -10,6 +10,7 @@ let db = null;            // { cap_nhat, tep, thu_muc, lan_cuoi, lan_thu, ds }
 let loading = false, lastLoad = 0;
 let within = Number(localStorage.getItem('bnth.nsdbWithin') || 36);
 let unit = '', kv = '', busy = '', rr = null;
+let mocTab = 'sxtg', mocKv = '';
 try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { db = null; }
 
 export async function loadDb(rerender, force) {
@@ -53,6 +54,48 @@ export function hrLineOf(x) {
   return parts.join(' · ');
 }
 
+
+// ---------------- Mốc 01/7/2025 (hợp nhất 3 công ty) ----------------
+const KVN = { PT: 'Phú Thọ (cũ)', VP: 'Vĩnh Phúc (cũ)', HB: 'Hòa Bình (cũ)', '?': 'Chưa rõ khu vực' };
+const mocBtn = html`<label class="btn btn-ghost hr-moc-nap">${busy === 'moc' ? 'Đang nạp…' : '⬆︎ Nạp file mốc (.json)'}<input type="file" accept=".json,application/json" data-db-moc hidden></label>`;
+function mocView(m) {
+  if (!m) return html`<h4 class="ios-g">Mốc 01/7/2025</h4><p class="hr-src">Chưa nạp danh sách gốc trước hợp nhất.</p><div class="hr-tools">${mocBtn}</div>`;
+  const sum = (k) => m.khu.reduce((a, g) => a + (g[k] || 0), 0);
+  const ly = {};
+  m.khu.forEach((g) => Object.keys(g.ly).forEach((k) => { ly[k] = (ly[k] || 0) + g.ly[k]; }));
+  const inKv = (x) => !mocKv || x.kv === mocKv;
+  const sx = m.nghi.filter((x) => x.nhom === 'CD-SXTG' && inKv(x)), all = m.nghi.filter(inKv), dd = m.dieu_dong.filter(inKv);
+  const list = mocTab === 'sxtg' ? sx : mocTab === 'dd' ? dd : all;
+  const row = (x) => mocTab === 'dd'
+    ? html`<li><div class="hr-qd"><div class="hr-qd-h"><b>${x.ten}${x.ns ? ' - ' + x.ns : ''}</b><span>${KVN[x.kv] || x.kv}</span></div>
+        <div class="hr-qd-m">${[x.cd, x.pb].filter(Boolean).join(' · ')} → <b>${x.dv_moi}</b>${x.pb_moi ? ' · ' + x.pb_moi : ''}</div>
+        ${x.cd_moi && x.cd_moi !== x.cd ? html`<div class="hr-qd-f"><small>nay: ${x.cd_moi}</small></div>` : ''}</div></li>`
+    : html`<li><div class="hr-qd"><div class="hr-qd-h"><b>${x.ten}${x.ns ? ' - ' + x.ns : ''}</b><span>${x.tu || ''}</span></div>
+        <div class="hr-qd-m">${[x.cd, x.pb, x.dv].filter(Boolean).join(' · ')}</div>
+        <div class="hr-qd-f"><span class="hr-tag ${x.nhom === 'Chưa rõ lý do' ? 'warn' : ''}">${x.nhom === 'Khác' ? x.ly : x.nhom}</span><small>${KVN[x.kv] || x.kv}${x.qd ? ' · QĐ ' + x.qd : ''}</small></div></div></li>`;
+  return html`
+    <h4 class="ios-g">Mốc 01/7/2025 <small>(trước hợp nhất)</small></h4>
+    <ul class="ios-list hr-kv">${m.khu.map((g) => html`<li><span>${KVN[g.kv] || g.kv}</span><b>${g.con}<small class="hr-moc-of"> / ${g.goc}</small></b><small>nghỉ ${g.nghi} · PB→ĐV ${g.dieu_dong}</small></li>`)}
+      <li><span><b>Tổng</b></span><b>${sum('con')}<small class="hr-moc-of"> / ${m.tong}</small></b><small>nghỉ ${sum('nghi')} · PB→ĐV ${sum('dieu_dong')}</small></li></ul>
+    <p class="hr-src">Còn lại / có mặt ngày 01/7/2025. Đã nghỉ: ${Object.keys(ly).sort((a, b) => ly[b] - ly[a]).map((k) => `${k} ${ly[k]}`).join(' · ')}.</p>
+    <div class="hr-chips">${[['sxtg', `Nghỉ SXTG ${m.nghi.filter((x) => x.nhom === 'CD-SXTG').length}`], ['nghi', `Đã nghỉ ${m.nghi.length}`], ['dd', `PB → đơn vị ${m.dieu_dong.length}`]].map(([k, l]) => html`<button class="chip ${mocTab === k ? 'on' : ''}" data-moc-tab="${k}">${l}</button>`)}</div>
+    <div class="hr-chips">${['', 'PT', 'VP', 'HB'].map((k) => html`<button class="chip ${mocKv === k ? 'on' : ''}" data-moc-kv="${k}">${k ? KVN[k] : 'Cả 3 khu vực'}</button>`)}</div>
+    <h5 class="hr-sub">${list.length} người${mocKv ? ' · ' + KVN[mocKv] : ''}</h5>
+    ${list.length ? html`<ul class="ios-list">${list.map(row)}</ul>` : html`<p class="empty">Không có ai.</p>`}
+    <p class="hr-src">Gốc: ${m.ten}. Còn lại tự tính lại mỗi lần đồng bộ HRMS; ai không còn trong danh sách mà file biến động chưa ghi thì hiện "Chưa rõ lý do". Nạp mốc ${m.nap_luc ? fmtDate(m.nap_luc.slice(0, 10), true) : ''}.</p>
+    <div class="hr-tools">${mocBtn}</div>`;
+}
+
+async function napMoc(file, rerender) {
+  if (isDemo()) return toast('Bản thử không nạp được');
+  busy = 'moc'; rerender();
+  try {
+    const moc = JSON.parse(await file.text());
+    const r = await call('ns_moc_luu', { moc });
+    toast(`Đã nạp mốc: ${r.so_nguoi} người`, { kind: 'ok' });
+    busy = ''; await loadDb(rerender, true);
+  } catch (e) { errorToast(e); } finally { busy = ''; rerender(); }
+}
 // ---------------- Màn hình ----------------
 const runLine = (r, label) => (r ? html`<li><div class="hr-qd">
   <div class="hr-qd-h"><b>${label}</b><span>${r.luc ? new Date(r.luc).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : ''}</span></div>
@@ -89,6 +132,7 @@ export function dbView() {
     ${ds.length ? html`
     <h4 class="ios-g">Khu vực trước hợp nhất</h4>
     <div class="hr-kpis">${kvs.map((k) => html`<button class="hr-kpi ${kv === k ? 'on' : ''}" data-db-kv="${k}"><b>${kvCount(k)}</b><small>${k}</small></button>`)}</div>
+    ${mocView(db.moc)}
     <h4 class="ios-g">Dự báo nghỉ hưu <small>(NĐ 135/2020)</small></h4>
     <div class="hr-chips">${[[12, '12 tháng'], [24, '24 tháng'], [36, '3 năm'], [60, '5 năm'], [120, '10 năm']].map(([n, l]) => html`<button class="chip ${within === n ? 'on' : ''}" data-db-within="${n}">${l}</button>`)}</div>
     <div class="hr-tools"><select class="hr-unit" data-db-unit><option value="">Tất cả đơn vị</option>${units.map((u) => html`<option ${u === unit ? 'selected' : ''}>${u}</option>`)}</select></div>
@@ -154,6 +198,9 @@ export function bindDb(main, rerender) {
   main.querySelectorAll('[data-db-csv]').forEach((b) => b.addEventListener('click', () => csv(b.dataset.dbCsv, rerender)));
   main.querySelectorAll('[data-db-within]').forEach((b) => b.addEventListener('click', () => { within = +b.dataset.dbWithin; localStorage.setItem('bnth.nsdbWithin', within); rerender(); }));
   main.querySelectorAll('[data-db-kv]').forEach((b) => b.addEventListener('click', () => { kv = kv === b.dataset.dbKv ? '' : b.dataset.dbKv; rerender(); }));
+  main.querySelectorAll('[data-moc-tab]').forEach((b) => b.addEventListener('click', () => { mocTab = b.dataset.mocTab; rerender(); }));
+  main.querySelectorAll('[data-moc-kv]').forEach((b) => b.addEventListener('click', () => { mocKv = b.dataset.mocKv; rerender(); }));
+  main.querySelector('[data-db-moc]')?.addEventListener('change', (e) => { const f = e.target.files?.[0]; if (f) napMoc(f, rerender); });
   main.querySelector('[data-db-unit]')?.addEventListener('change', (e) => { unit = e.target.value; rerender(); });
 }
 

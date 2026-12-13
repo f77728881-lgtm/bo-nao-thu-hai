@@ -8,7 +8,7 @@ import { askBox } from './claude.js';
 import { PRESETS, tenLap } from './laplai.js';
 import { THANH_PHO, TINH_CU } from './diadanh.js';
 import { relatedHtml } from './links.js';
-import { placeVisitsHtml, ciPhotos } from './places.js';
+import { placeVisitsHtml, ciPhotos , placeGallery } from './places.js';
 
 // Trường hiện trước, theo bảng (còn lại xếp sau, trong mục "Thêm").
 const PRIMARY = {
@@ -239,6 +239,12 @@ function placeTools(rec) {
 function wirePlaceTools(form) {
   const set = (k, v, onlyEmpty = false) => { const el = form.elements[k]; if (el && v !== undefined && v !== null && v !== '' && (!onlyEmpty || !el.value)) el.value = v; };
   const hint = form.querySelector('.place-hint');
+  form.elements.dia_chi?.addEventListener('change', () => {
+    const v = form.elements.dia_chi.value.trim();
+    if (!/^https?:\/\//.test(v) || !form.elements.link_goc) return;
+    form.elements.link_goc.value = v; form.elements.dia_chi.value = '';
+    form.querySelector('[data-readlink]')?.click();
+  });
   form.querySelector('[data-gps]')?.addEventListener('click', () => {
     if (!navigator.geolocation) { hint.textContent = 'Thiết bị không hỗ trợ định vị.'; return; }
     hint.textContent = 'Đang lấy vị trí…';
@@ -293,7 +299,7 @@ function extraFor0(table, rec) {
     const done = tasks.filter((t) => t.trang_thai === 'Xong').length;
     return html`<section class="sub"><h4>Việc của dự án <span class="count">${done}/${tasks.length} xong</span> <button type="button" class="link" data-new-task>+ Thêm việc</button></h4></section>`;
   }
-  if (table === 'dia_diem') return html`${placeTools(rec)}${placeVisitsHtml(rec)}`;
+  if (table === 'dia_diem') return html`${placeGallery(rec)}${placeTools(rec)}${placeVisitsHtml(rec)}`;
   if (table === 'check_in') return ciPhotos(rec);
   if (table === 'su_kien') {
     return html`<section class="sub"><h4>Thao tác</h4><div class="chips">

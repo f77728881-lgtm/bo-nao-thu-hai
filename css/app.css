@@ -2127,3 +2127,14 @@ button.hr-kpi.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .hx-ly { list-style: none; padding-left: 0; } .hx-ly .up { color: #11743c; } .hx-ly .down { color: #b3261e; }
 @media (prefers-color-scheme: dark) { .hx.hx-xung, .hx.hx-ky, .hx.hx-hop { background: var(--surface-2, #222); } }
 .kn-kieu[hidden] { display: none; }
+
+/* Địa điểm: ảnh bìa + menu */
+.pg-hero { position: relative; height: 170px; border-radius: 14px; background-size: cover; background-position: center; margin-bottom: 8px; }
+.pg-hero.ph { background: linear-gradient(135deg, var(--surface-2, #eef1f6), var(--line)); }
+.pg-x { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; cursor: pointer; }
+.pg-x.sm { top: 4px; right: 4px; width: 22px; height: 22px; font-size: .7rem; }
+.pg-add { cursor: pointer; font-weight: 500; }
+.pg-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.pg-m { position: relative; }
+.pg-m .ph { width: 100%; aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: 10px; overflow: hidden; display: block; }
+.pg-m .ph img { width: 100%; height: 100%; object-fit: cover; }

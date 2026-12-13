@@ -5,7 +5,7 @@ import { html, raw, fold, today, fmtDate } from './util.js';
 import { openSheet, toast, errorToast } from './ui.js';
 import { icon } from './icons.js';
 import { call } from './api.js';
-import { addPhotos, thumbUrl, pendingFor, openPhoto } from './photos.js';
+import { addPhotos, thumbUrl, fullUrl, pendingFor, openPhoto, uploadNow } from './photos.js';
 
 export const LOAI = [
   { k: 'an', ten: 'Quán ăn', loai: ['Quán ăn'], ic: 'bowl' },
@@ -29,10 +29,60 @@ const vnNowStr = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 16
 
 const checkins = () => store.all('check_in').sort((a, b) => (String(a.luc || a.created_at) < String(b.luc || b.created_at) ? 1 : -1));
 /** Ảnh đại diện của một nơi: ảnh check-in gần nhất. */
-function coverOf(p) {
+const isPhotoId = (v) => /^(\d{4}|demo)\//.test(String(v || ''));
+const imgUrl = (v, big = false) => (isPhotoId(v) ? (big ? fullUrl(v) : thumbUrl(v)) : encodeURI(v));
+/** Ảnh bìa: anh chọn thì lấy ảnh đó; chưa chọn thì lấy ảnh check-in đầu tiên. */
+function coverOf(p, big = false) {
+  if (p.anh_bia) return imgUrl(p.anh_bia, big);
   const c = checkins().find((x) => x.dia_diem_id === p.id && (x.anh || []).length);
-  return c ? thumbUrl(c.anh[0]) : '';
+  return c ? (big ? fullUrl(c.anh[0]) : thumbUrl(c.anh[0])) : '';
 }
+
+// ---------------- Ảnh bìa + ảnh menu của một địa điểm ----------------
+/** Khối ảnh trong biểu mẫu địa điểm: bìa (đổi nhanh), menu/bảng giá (thêm nhiều ảnh, chạm xem lớn). */
+export function placeGallery(p) {
+  if (!p || !p.id) return html`<p class="hint">Lưu địa điểm xong, mở lại để thêm ảnh bìa và ảnh menu.</p>`;
+  const cov = coverOf(p, true);
+  const ciPics = [...new Set(checkins().filter((c) => c.dia_diem_id === p.id).flatMap((c) => c.anh || []))].filter((x) => x !== p.anh_bia).slice(0, 10);
+  const menu = p.anh_menu || [];
+  return html`<section class="sub pg" data-pg="${p.id}">
+    <div class="pg-hero ${cov ? '' : 'ph'}" ${cov ? raw(`style="background-image:url('${cov}')"`) : ''}>
+      <label class="trip-hero-btn">📷 ${p.anh_bia ? 'Đổi ảnh bìa' : 'Thêm ảnh bìa'}<input type="file" accept="image/*" hidden data-pg-cover="${p.id}"></label>
+      ${p.anh_bia ? html`<button type="button" class="pg-x" data-pg-nocover="${p.id}" aria-label="Bỏ ảnh bìa">✕</button>` : ''}
+    </div>
+    ${ciPics.length || menu.length ? html`<p class="hint">Chạm ảnh nhỏ để đặt làm bìa:</p><div class="trip-pics">${[...ciPics, ...menu].map((x) => html`<button type="button" class="trip-pic" data-pg-pick="${p.id}" data-v="${x}" style="background-image:url('${imgUrl(x)}')" aria-label="Đặt làm ảnh bìa"></button>`)}</div>` : ''}
+    <h4>Menu, bảng giá <span class="count">${menu.length}</span> <label class="link pg-add">＋ Thêm ảnh<input type="file" accept="image/*" multiple hidden data-pg-menu="${p.id}"></label></h4>
+    ${menu.length ? html`<div class="pg-menu">${menu.map((x) => html`<span class="pg-m"><button type="button" class="ph" data-ci-photo="${x}"><img src="${imgUrl(x)}" alt="Ảnh menu" loading="lazy"></button><button type="button" class="pg-x sm" data-pg-del="${p.id}" data-v="${x}" aria-label="Gỡ ảnh menu">✕</button></span>`)}</div>` : html`<p class="hint">Chụp menu, bảng giá để lần sau gọi món nhanh.</p>`}
+  </section>`;
+}
+async function pgUpdate(id, patch, msg) {
+  try { await store.update('dia_diem', id, patch); if (msg) toast(msg, { kind: 'ok' }); } catch (e) { errorToast(e); }
+  const sec = document.querySelector(`[data-pg="${id}"]`), p = store.get('dia_diem', id);
+  if (sec && p) sec.outerHTML = placeGallery(p).__raw;
+}
+document.addEventListener('change', async (e) => {
+  const el = e.target;
+  if (el.dataset?.pgCover) {
+    const f = el.files[0]; el.value = ''; if (!f) return;
+    toast('Đang tải ảnh bìa…');
+    try { await pgUpdate(el.dataset.pgCover, { anh_bia: await uploadNow(f) }, 'Đã đổi ảnh bìa'); } catch (err) { errorToast(err); }
+  } else if (el.dataset?.pgMenu) {
+    const id = el.dataset.pgMenu, files = [...el.files]; el.value = ''; if (!files.length) return;
+    toast(`Đang tải ${files.length} ảnh…`);
+    try {
+      const ids = []; for (const f of files) ids.push(await uploadNow(f));
+      const p = store.get('dia_diem', id);
+      await pgUpdate(id, { anh_menu: [...(p?.anh_menu || []), ...ids] }, `Đã thêm ${ids.length} ảnh menu`);
+    } catch (err) { errorToast(err); }
+  }
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-pg-pick],[data-pg-nocover],[data-pg-del]'); if (!b) return;
+  e.preventDefault();
+  if (b.dataset.pgPick) pgUpdate(b.dataset.pgPick, { anh_bia: b.dataset.v }, 'Đã đặt làm ảnh bìa');
+  else if (b.dataset.pgNocover) pgUpdate(b.dataset.pgNocover, { anh_bia: '' }, 'Đã bỏ ảnh bìa');
+  else if (b.dataset.pgDel && confirm('Gỡ ảnh này khỏi menu? (Ảnh vẫn còn trong kho.)')) { const p = store.get('dia_diem', b.dataset.pgDel); pgUpdate(b.dataset.pgDel, { anh_menu: (p?.anh_menu || []).filter((x) => x !== b.dataset.v) }, 'Đã gỡ ảnh'); }
+});
 
 let sub = ''; // '' = trang chính; khóa loại (an, cf…) hoặc 'want'
 export function setPlaceSub(k) { sub = k || ''; }

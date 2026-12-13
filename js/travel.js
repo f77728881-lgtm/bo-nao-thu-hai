@@ -3,7 +3,8 @@
 import * as store from './store.js';
 import { html, raw, esc, today, addDays, diffDays, fmtDate, fold, weekdayName } from './util.js';
 import { openSheet, toast, errorToast, closeSheet, onTyping } from './ui.js';
-import { openRecord } from './form.js';
+import { openRecord, telOf } from './form.js';
+import { uploadNow, thumbUrl, fullUrl } from './photos.js';
 
 let tab = 'trips';
 let myPos = null; // { lat, lng, at }
@@ -176,7 +177,22 @@ function placeRow(p) {
       ${p.dia_chi ? html`<div class="row-sub">${p.dia_chi}</div>` : ''}
       <div class="row-meta">${diaDanhOf(p) ? html`<span class="tag">📍 ${diaDanhOf(p)}</span>` : ''}${(p.bua || []).map((b) => html`<span class="tag">${b}</span>`)}${(p.dac_san || []).map((d) => html`<span class="tag tag-dac">⭐ ${d}</span>`)}${(p.mon || []).slice(0, 4).map((m) => html`<span class="tag">${m}</span>`)}</div>
       <div class="row-meta">${p.mon_nen_thu ? html`<span>🍽 Nên gọi: ${p.mon_nen_thu}</span>` : ''}${p.muc_gia ? html`<span>💰 ${p.muc_gia}</span>` : ''}${trip ? html`<span class="tag">✈️ ${trip.ten}</span>` : ''}
+        ${p.dien_thoai ? html`<a class="tag tag-call" href="tel:${telOf(p.dien_thoai)}">📞 Gọi</a>` : ''}
         ${p.lat && p.lng ? html`<a class="tag" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank" rel="noopener">🧭 Chỉ đường</a>` : p.link_goc ? html`<a class="tag" href="${p.link_goc}" target="_blank" rel="noopener">🗺 Maps</a>` : ''}</div></div></li>`;
+}
+
+/** Ảnh bìa: mã ảnh trong kho (tải lên từ máy) hoặc link https. */
+const isPhotoId = (v) => /^(\d{4}|demo)\//.test(String(v || ''));
+const coverUrl = (v, big = false) => (isPhotoId(v) ? (big ? fullUrl(v) : thumbUrl(v)) : encodeURI(v));
+
+/** Ảnh có sẵn của chuyến đi để chọn làm bìa: ảnh nhật ký và ảnh check-in ở các địa điểm của chuyến. */
+function tripPhotos(t) {
+  const ids = store.all('dia_diem').filter((p) => p.chuyen_di_id === t.id).map((p) => p.id);
+  const a = [
+    ...store.all('nhat_ky_chuyen_di').filter((n) => n.chuyen_di_id === t.id).flatMap((n) => n.anh || []),
+    ...store.all('check_in').filter((c) => ids.includes(c.dia_diem_id) || (t.tu_ngay && c.luc && String(c.luc).slice(0, 10) >= t.tu_ngay && String(c.luc).slice(0, 10) <= (t.den_ngay || t.tu_ngay))).flatMap((c) => c.anh || [])
+  ];
+  return [...new Set(a.filter(Boolean))].slice(0, 12);
 }
 
 function tripCard(t) {
@@ -189,7 +205,7 @@ function tripCard(t) {
   const spent = journal.reduce((s, n) => s + (n.chi_tieu || 0), 0) || t.chi_phi;
   const hue = [...(t.diem_den || t.ten)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 3600, 7) % 360;
   return html`<article class="trip ${st === 'Đã đi' ? 'past' : ''}" data-trip="${t.id}" tabindex="0">
-    <div class="trip-cover" style="${t.anh_bia ? `background-image:url('${encodeURI(t.anh_bia)}')` : `background:linear-gradient(135deg,hsl(${hue} 55% 55%),hsl(${(hue + 40) % 360} 60% 38%))`}">
+    <div class="trip-cover" style="${t.anh_bia ? `background-image:url('${coverUrl(t.anh_bia)}')` : `background:linear-gradient(135deg,hsl(${hue} 55% 55%),hsl(${(hue + 40) % 360} 60% 38%))`}">
       <span class="trip-status">${STATUS_ICON[st] || ''} ${st}</span>
       ${left !== null && left > 0 && st !== 'Đã đi' ? html`<span class="trip-count">còn ${left} ngày</span>` : ''}
     </div>
@@ -275,7 +291,15 @@ export function openTrip(id) {
     }
     // Tổng quan
     const entries = store.all('nhat_ky_chuyen_di').filter((n) => n.chuyen_di_id === t.id);
-    return html`<table class="kv">
+    const pics = tripPhotos(t).filter((x) => x !== t.anh_bia);
+    return html`<div class="trip-hero ${t.anh_bia ? '' : 'ph'}" ${t.anh_bia ? raw(`style="background-image:url('${coverUrl(t.anh_bia, true)}')"`) : ''}>
+        <label class="trip-hero-btn">📷 ${t.anh_bia ? 'Đổi ảnh bìa' : 'Thêm ảnh bìa'}<input type="file" accept="image/*" hidden data-cover-file></label>
+      </div>
+      <div class="trip-cover-acts">
+        ${pics.length ? html`<span class="hint">Chọn nhanh từ ảnh chuyến đi:</span><div class="trip-pics">${pics.map((x) => html`<button type="button" class="trip-pic" data-cover-pick="${x}" style="background-image:url('${coverUrl(x)}')" aria-label="Chọn làm ảnh bìa"></button>`)}</div>` : ''}
+        <div class="chips"><button type="button" class="chip" data-cover-link>🔗 Dán link ảnh</button>${t.anh_bia ? html`<button type="button" class="chip" data-cover-none>Bỏ ảnh bìa</button>` : ''}</div>
+      </div>
+      <table class="kv">
         <tr><th>Trạng thái</th><td>${STATUS_ICON[effectiveStatus(t)]} ${effectiveStatus(t)}</td></tr>
         ${t.diem_den ? html`<tr><th>Điểm đến</th><td>${t.diem_den}</td></tr>` : ''}
         ${t.tu_ngay ? html`<tr><th>Thời gian</th><td>${tripDates(t)} (${tripDays(t)} ngày)</td></tr>` : ''}
@@ -339,6 +363,24 @@ export function openTrip(id) {
       setTimeout(() => openRecord('nhat_ky_chuyen_di', null, { chuyen_di_id: t.id, ngay: day, tieu_de: `Ngày ${t.tu_ngay ? diffDays(t.tu_ngay, day) + 1 : ''}`.trim() }), 200);
     });
     box.querySelector('[data-place-add]')?.addEventListener('click', () => { closeSheet(); setTimeout(() => openRecord('dia_diem', null, { chuyen_di_id: t.id, trang_thai: 'Đã đến' }), 200); });
+    const setCover = async (v) => {
+      try { await store.update('chuyen_di', t.id, { anh_bia: v }); toast(v ? 'Đã đổi ảnh bìa' : 'Đã bỏ ảnh bìa', { kind: 'ok' }); } catch (err) { errorToast(err); }
+      render();
+    };
+    box.querySelector('[data-cover-file]')?.addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      toast('Đang tải ảnh bìa…');
+      try { await setCover(await uploadNow(f)); } catch (err) { errorToast(err); }
+    });
+    box.querySelectorAll('[data-cover-pick]').forEach((b) => b.addEventListener('click', () => setCover(b.dataset.coverPick)));
+    box.querySelector('[data-cover-link]')?.addEventListener('click', () => {
+      const u = prompt('Dán link ảnh bìa (https://…):', isPhotoId(t.anh_bia) ? '' : t.anh_bia || '');
+      if (u === null) return;
+      if (u && !/^https:\/\//.test(u.trim())) { toast('Link phải bắt đầu bằng https://'); return; }
+      setCover(u.trim());
+    });
+    box.querySelector('[data-cover-none]')?.addEventListener('click', () => setCover(''));
     box.querySelector('[data-trip-edit]')?.addEventListener('click', () => { closeSheet(); setTimeout(() => openRecord('chuyen_di', t.id), 200); });
     box.querySelector('[data-trip-done]')?.addEventListener('click', async () => {
       try { await store.update('chuyen_di', t.id, { trang_thai: 'Đã đi' }); toast('Đã chuyển vào “Đã đi”. Nhớ chấm sao cho chuyến đi nhé!'); } catch (err) { errorToast(err); }

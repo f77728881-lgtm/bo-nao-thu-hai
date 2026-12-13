@@ -89,7 +89,22 @@ export function openSheet(content, { title = '', onClose } = {}) {
     <div class="sheet-body"></div></section>`;
   const body = wrap.querySelector('.sheet-body');
   if (typeof content === 'string') body.innerHTML = content; else body.appendChild(content);
-  const close = () => { wrap.classList.add('closing'); setTimeout(() => wrap.remove(), 180); onClose?.(); document.removeEventListener('keydown', onKey); };
+  // Bàn phím điện thoại: khung bám theo phần màn hình còn nhìn thấy (visualViewport) để ô đang gõ không bị che.
+  const vv = window.visualViewport;
+  const fit = () => {
+    if (!vv) return;
+    const kb = window.innerHeight - vv.height - vv.offsetTop;
+    if (kb > 60) { wrap.style.top = vv.offsetTop + 'px'; wrap.style.height = vv.height + 'px'; wrap.style.bottom = 'auto'; wrap.classList.add('kb'); }
+    else { wrap.style.top = wrap.style.height = wrap.style.bottom = ''; wrap.classList.remove('kb'); }
+  };
+  const onFocus = (e) => {
+    const el = e.target;
+    if (!el.matches || !el.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select,[contenteditable]')) return;
+    setTimeout(() => { fit(); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 320);
+  };
+  vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
+  wrap.addEventListener('focusin', onFocus);
+  const close = () => { wrap.classList.add('closing'); setTimeout(() => wrap.remove(), 180); onClose?.(); document.removeEventListener('keydown', onKey); vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   wrap.querySelector('.sheet-backdrop').onclick = close;
   wrap.querySelector('[data-close]').onclick = close;

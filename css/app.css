@@ -2064,3 +2064,23 @@ button.hr-kpi.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .gg-main .gg-cc { font-weight: 600; color: var(--accent, var(--primary)); white-space: nowrap; }
 .gg-tc { margin: 6px 0 0; font-size: .82rem; line-height: 1.45; color: var(--text); }
 .gg-tc span { display: inline-block; margin-right: 6px; color: var(--muted); font-size: .76rem; }
+
+/* Địa điểm: nút gọi */
+.pl-card-w { position: relative; display: flex; }
+.pl-card-w > .pl-card { flex: 1; }
+.pl-call { position: absolute; top: 8px; right: 8px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: #1f9d55; color: #fff; text-decoration: none; font-size: 1.05rem; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.tag.tag-call { background: #e5f6ec; color: #11743c; font-weight: 600; text-decoration: none; }
+.place-tools .pl-call-btn { color: #11743c; font-weight: 600; }
+/* Chuyến đi: ảnh bìa đổi nhanh */
+.trip-hero { height: 150px; border-radius: 14px; background-size: cover; background-position: center; position: relative; margin-bottom: 8px; }
+.trip-hero.ph { background: linear-gradient(135deg, var(--surface-2, #eef1f6), var(--line)); }
+.trip-hero-btn { position: absolute; right: 10px; bottom: 10px; padding: 7px 12px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.trip-cover-acts { margin-bottom: 12px; }
+.trip-pics { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; }
+.trip-pic { flex: 0 0 64px; height: 64px; border-radius: 10px; border: 2px solid transparent; background-size: cover; background-position: center; cursor: pointer; padding: 0; }
+.trip-pic:hover, .trip-pic:focus-visible { border-color: var(--primary); }
+
+/* Bàn phím mở: khung theo phần màn hình còn lại, cao tối đa vừa đủ */
+.sheet-wrap.kb .sheet { max-height: 100%; padding-bottom: 0; border-radius: 14px 14px 0 0; }
+.sheet-wrap.kb .sheet-body { padding-bottom: 12px; }
+@media (max-width: 759px) { .sheet { max-height: min(92vh, 92%); } }

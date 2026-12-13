@@ -16,7 +16,7 @@ const PRIMARY = {
   van_ban: ['so_hieu', 'trich_yeu', 'han_xu_ly', 'vai_tro', 'trang_thai', 'loai', 'chieu', 'but_phe', 'link_doffice', 'yeu_cau_dv_gui'],
   su_kien: ['ten', 'bat_dau', 'ket_thuc', 'dia_diem', 'trang_thai', 'ket_qua', 'loai', 'mo_ta', 'nhac_truoc_phut'],
   ghi_chu: ['tieu_de', 'noi_dung', 'loai', 'nhan', 'ghim', 'url'],
-  dia_diem: ['ten', 'dia_chi', 'loai', 'trang_thai', 'danh_gia', 'mon_nen_thu', 'ghi_chu', 'link_goc'],
+  dia_diem: ['ten', 'dia_chi', 'dien_thoai', 'loai', 'trang_thai', 'danh_gia', 'mon_nen_thu', 'ghi_chu', 'link_goc'],
   nguoi: ['ten', 'ten_goi', 'quan_he', 'don_vi', 'chuc_vu', 'ngay_sinh', 'nam_sinh', 'gioi_tinh', 'mau_tinh_cach', 'noi_o', 'so_thich', 'tinh_cach', 'nguoi_than', 'gap_lan_dau', 'dien_thoai', 'email', 'ghi_chu'],
   qua_trinh: ['nguoi_id', 'tu', 'den', 'chuc_vu', 'don_vi', 'ghi_chu'],
   check_in: ['dia_diem_id', 'luc', 'ghi_chu', 'nguoi_ids'],
@@ -223,10 +223,14 @@ export function openRecord(table, id, defaults = {}) {
 }
 
 // ---------------- Phần riêng theo bảng ----------------
+/** Số điện thoại để bấm gọi: bỏ khoảng trắng, dấu chấm, gạch; giữ + và số. Nhiều số thì lấy số đầu. */
+export const telOf = (v) => String(v || '').split(/[,;/]|\s{2,}/)[0].replace(/[^\d+]/g, '');
+
 function placeTools(rec) {
   return html`<div class="place-tools">
     <button type="button" class="btn btn-ghost" data-gps>📍 Vị trí hiện tại</button>
     <button type="button" class="btn btn-ghost" data-readlink>🔗 Đọc link Google Maps</button>
+    ${rec && rec.dien_thoai ? html`<a class="btn btn-ghost pl-call-btn" href="tel:${telOf(rec.dien_thoai)}">📞 Gọi ${rec.dien_thoai}</a>` : ''}
     ${rec && rec.lat && rec.lng ? html`<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${rec.lat},${rec.lng}">🧭 Chỉ đường</a>` : ''}
   </div><p class="hint place-hint"></p>`;
 }

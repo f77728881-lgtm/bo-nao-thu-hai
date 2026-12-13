@@ -40,11 +40,13 @@ export function setPlaceSub(k) { sub = k || ''; }
 function placeCard(p, extra = '') {
   const cov = coverOf(p);
   const g = LOAI.find((x) => x.loai.includes(p.loai || '')) || LOAI[5];
-  return html`<button class="pl-card" data-open="dia_diem/${p.id}">
+  const card = html`<button class="pl-card" data-open="dia_diem/${p.id}">
     <span class="pl-cover ${cov ? '' : 'ph'}" ${cov ? raw(`style="background-image:url('${cov}')"`) : ''}>${cov ? '' : icon(g.ic)}</span>
     <span class="pl-txt"><b>${p.trang_thai === 'Yêu thích' ? '♥ ' : ''}${p.ten}</b>
       <small>${[p.dia_danh || p.tinh, p.so_lan_den ? p.so_lan_den + ' lần' : '', p.danh_gia ? '★'.repeat(Math.round(p.danh_gia)) : ''].filter(Boolean).join(' · ')}</small>${extra}</span>
   </button>`;
+  const tel = String(p.dien_thoai || '').split(/[,;/]/)[0].replace(/[^\d+]/g, '');
+  return tel ? html`<div class="pl-card-w">${card}<a class="pl-call" href="tel:${tel}" aria-label="Gọi ${p.ten}" title="Gọi ${p.dien_thoai}">📞</a></div>` : card;
 }
 
 export function placesView() {

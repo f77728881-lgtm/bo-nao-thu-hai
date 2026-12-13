@@ -9,6 +9,7 @@ import { icon } from './icons.js';
 import { todayReadCard } from './reading.js';
 import { marketChips } from './market.js';
 import { upcomingTripCard } from './travel.js';
+import { goiYCard } from './ketnoi_ui.js';
 import { habitStrip, sessionRows } from './training.js';
 import { todayPriorities, closeDayCard } from './review.js';
 import { isInboxNote, inboxCount } from './notes.js';
@@ -122,7 +123,7 @@ export function todayView() {
       <aside class="today-rail" aria-label="Cá nhân">
         ${o(5, todayReadCard())}
         ${o(6, leCard(gToday))}
-        ${!off ? html`${o(7, upcomingTripCard())}${o(8, habitStrip())}` : ''}
+        ${!off ? html`${o(7, upcomingTripCard())}${o(7, goiYCard())}${o(8, habitStrip())}` : ''}
         ${!statFilter ? o(10, banTinCard()) : ''}
       </aside>
     </div>`;

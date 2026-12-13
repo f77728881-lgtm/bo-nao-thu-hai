@@ -33,6 +33,7 @@ import { paraView, bindPara } from './para.js';
 import { iconHtml } from './icons.js';
 import { placesView, bindPlaces, openCheckIn, setPlaceSub } from './places.js';
 import { peopleView, bindPeople, openPerson, openPersonNote, personInText } from './nguoi.js';
+import { bindKetNoiOnce } from './ketnoi_ui.js';
 import { openMarket } from './market.js';
 import { openAsk } from './claude.js';
 import { tasksView, bindTasks, openTaskList } from './tasks.js';
@@ -400,6 +401,9 @@ function openTarget(target, fromSheet, isBack = false) {
   }
 }
 document.addEventListener('bnth-open', (e) => openTarget(e.detail, false));
+document.addEventListener('bnth-rerender', () => render());
+document.addEventListener('bnth-open-new', (e) => openRecord(e.detail.table, null, e.detail.data || {}));
+bindKetNoiOnce((id) => openPerson(id));
 
 // ---------------- Vuốt trên điện thoại: việc (phải = xong, trái = thao tác nhanh); Inbox (phải = chọn chỗ xếp, trái = lưu trữ) ----------------
 let swipe = null;

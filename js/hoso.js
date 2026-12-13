@@ -6,6 +6,7 @@ import { toast, errorToast } from './ui.js';
 import { icon } from './icons.js';
 import { phongThuy, thanSoHoc, SO_Y_NGHIA, MAU_TINH_CACH, parseBirth, TINH_CACH_CHI, namTuTen } from './phongthuy.js';
 import { hrLineOf } from './danhba_hrms.js';
+import { hxLine, hxDetail } from './ketnoi_ui.js';
 
 export const isBoss = (n) => !!n && (n.quan_he === 'Sếp' || /giam doc|truong|pho |chu tich|bi thu|tong giam/.test(' ' + fold(n.chuc_vu) + ' '));
 
@@ -26,6 +27,7 @@ export function ptColors(pt) {
 
 /** Chi tiết phong thủy + thần số học. src = { ngay_sinh, nam_sinh, gioi_tinh, ten }. */
 export function ptDetail(src) {
+  src = { ...src, nam_sinh: src.nam_sinh || namTuTen(src.ten) };
   const pt = phongThuy(src);
   if (!pt) return html`<p class="hint">Chưa có năm sinh. Thêm ngày sinh (hoặc năm sinh) để xem mệnh, màu hợp, tuổi hợp.</p>`;
   const ts = thanSoHoc(src.ngay_sinh, src.ten);
@@ -48,6 +50,7 @@ export function ptDetail(src) {
     ${ts.linhHon ? row('Số linh hồn', html`<b>${ts.linhHon}</b> <small>(mong muốn bên trong)</small>`) : ''}
     ${ts.suMenh ? row('Số sứ mệnh', html`<b>${ts.suMenh}</b> <small>(theo họ tên)</small>`) : ''}
   </dl>
+  ${hxDetail(src)}
   ${!pt.exact ? html`<p class="hint">Chỉ biết năm sinh: nếu sinh tháng 1–2 dương lịch (trước Tết) thì có thể thuộc năm âm trước. Thêm ngày sinh để tính đúng${ts.chuDao ? '' : ' và xem số chủ đạo'}.</p>` : ''}
   <p class="hint ft-note">Theo phong thủy, thần số học dân gian: để tham khảo khi chọn quà, chọn màu, không dùng để đánh giá con người.</p>`;
 }
@@ -137,6 +140,7 @@ function ggCard(x, i) {
         ${pt ? html`<small class="gg-pt">${[pt.tuoi ? pt.tuoi.duong + ' tuổi' : '', 'mệnh ' + pt.menh.ten + (pt.menh.ten.endsWith(pt.hanh) ? '' : ' (' + pt.hanh + ')')].filter(Boolean).join(' · ')}</small>` : b.m ? html`<small class="gg-pt">Sinh nhật ${b.d}/${b.m}</small>` : ''}
         ${hr ? html`<small class="gg-pt">${hr}</small>` : ''}</div></div>
     ${pt ? ptColors(pt) : ''}
+    ${pt ? hxLine(x) : ''}
     ${pt && TINH_CACH_CHI[pt.chi] ? html`<p class="gg-tc"><span>Tính cách · tuổi ${pt.chi}</span>${TINH_CACH_CHI[pt.chi]}</p>` : ''}
     <div class="gg-acts">
       ${(x.dien_thoai || []).slice(0, 2).map((d) => html`<a class="btn btn-ghost sm" href="tel:${digits(d)}">${icon('phone')} ${d}</a>`)}

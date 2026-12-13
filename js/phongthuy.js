@@ -179,3 +179,90 @@ export const MAU_TINH_CACH = {
   'Xanh lá': { hex: '#3f9a55', net: 'Ôn hòa, kiên nhẫn, trọng quan hệ và sự ổn định.', cach: 'Báo trước thay đổi, hỏi ý kiến, giữ không khí hòa nhã.' },
   'Xanh dương': { hex: '#2e6fb5', net: 'Cẩn thận, chính xác, trọng quy trình và số liệu.', cach: 'Gửi tài liệu trước, có số liệu, căn cứ; tránh nói chung chung.' }
 };
+
+// ---------------- Hợp / xung tuổi giữa hai người (dân gian, tham khảo) ----------------
+const LUC_HAI = [['Tý', 'Mùi'], ['Sửu', 'Ngọ'], ['Dần', 'Tỵ'], ['Mão', 'Thìn'], ['Thân', 'Hợi'], ['Dậu', 'Tuất']];
+const HINH = [['Tý', 'Mão'], ['Dần', 'Tỵ', 'Thân'], ['Sửu', 'Tuất', 'Mùi']];
+const TU_HINH = ['Thìn', 'Ngọ', 'Dậu', 'Hợi'];
+const CAN_HANH = { Giáp: 'Mộc', Ất: 'Mộc', Bính: 'Hỏa', Đinh: 'Hỏa', Mậu: 'Thổ', Kỷ: 'Thổ', Canh: 'Kim', Tân: 'Kim', Nhâm: 'Thủy', Quý: 'Thủy' };
+const CAN_HOP = [['Giáp', 'Kỷ'], ['Ất', 'Canh'], ['Bính', 'Tân'], ['Đinh', 'Nhâm'], ['Mậu', 'Quý']];
+export const SINH = { Kim: 'Thủy', Thủy: 'Mộc', Mộc: 'Hỏa', Hỏa: 'Thổ', Thổ: 'Kim' };
+export const KHAC = { Kim: 'Mộc', Mộc: 'Thổ', Thổ: 'Thủy', Thủy: 'Hỏa', Hỏa: 'Kim' };
+const MAU_HANH = { Kim: 'trắng, ghi, bạc', Thủy: 'đen, xanh nước biển', Mộc: 'xanh lá', Hỏa: 'đỏ, hồng, tím', Thổ: 'vàng, nâu đất' };
+const pair = (list, a, b) => list.some((g) => g.includes(a) && g.includes(b));
+
+/** Cách làm việc hợp với người từng tuổi (rút từ tính cách dân gian theo con giáp). */
+export const CACH_CHI = {
+  Tý: 'Nói có số liệu, lợi ích rõ; để họ có thời gian cân nhắc; giữ bí mật chuyện họ kể.',
+  Sửu: 'Kiên nhẫn, báo trước, không ép tiến độ đột ngột; giữ đúng cam kết nhỏ.',
+  Dần: 'Tôn trọng vai trò dẫn dắt, không tranh hơn trước đông người; góp ý riêng, ngắn.',
+  Mão: 'Nhẹ nhàng, lịch sự; tránh nói gắt hoặc phê bình công khai.',
+  Thìn: 'Ghi nhận tầm nhìn, ý tưởng của họ; trình bày việc gắn với mục tiêu lớn.',
+  Tỵ: 'Chuẩn bị kỹ, nói ít mà chắc; không vòng vo, không hứa suông.',
+  Ngọ: 'Nhanh, thẳng, rõ ràng; cho họ chủ động; tránh gò bó, soi từng chi tiết.',
+  Mùi: 'Hỏi han chân thành, quan tâm cảm xúc; tránh lạnh lùng, áp đặt.',
+  Thân: 'Trao đổi linh hoạt, mở cho sáng kiến; chốt lại bằng văn bản cho chắc.',
+  Dậu: 'Đúng giờ, ngăn nắp, chính xác; tài liệu sạch, không sai chính tả, số liệu.',
+  Tuất: 'Thẳng thắn, giữ chữ tín; tuyệt đối không nói sau lưng.',
+  Hợi: 'Chân thành, cởi mở; cảm ơn rõ ràng khi họ giúp.'
+};
+
+/**
+ * So tuổi hai người (a: anh, b: người kia, đều là kết quả phongThuy).
+ * Trả { muc: 'Hợp' | 'Khá hợp' | 'Bình hòa' | 'Hơi kỵ' | 'Xung', diem, ly_do: [{ t, d }], thongQuan, cauNoi: [chi] }.
+ */
+export function hopXung(a, b) {
+  if (!a || !b) return null;
+  const ca = CAN[(a.namAm + 6) % 10], cb = CAN[(b.namAm + 6) % 10];
+  const ly = [];
+  let diem = 0;
+  const add = (d, t) => { diem += d; ly.push({ t, d }); };
+  const x = a.chi, y = b.chi;
+  const ix = CHI.indexOf(x), iy = CHI.indexOf(y);
+  if (x === y) { if (TU_HINH.includes(x)) add(-1, `cùng tuổi ${x} (tự hình): dễ giống nhau cả điểm mạnh lẫn điểm nóng`); else add(1, `cùng tuổi ${x}: dễ hiểu nhau`); }
+  else {
+    if (LUC_HOP[x] === y) add(2, `${x} – ${y} lục hợp`);
+    else if (TAM_HOP.find((g) => g.includes(x)).includes(y)) add(2, `${x} – ${y} tam hợp`);
+    if (Math.abs(ix - iy) === 6) add(-3, `${x} – ${y} lục xung (đối nhau trên vòng 12 con giáp)`);
+    else if (pair(TU_XUNG, x, y)) add(-2, `${x} – ${y} cùng nhóm tứ hành xung`);
+    if (pair(LUC_HAI, x, y)) add(-1, `${x} – ${y} lục hại`);
+    if (pair(HINH, x, y)) add(-1, `${x} – ${y} tương hình`);
+  }
+  if (pair(CAN_HOP, ca, cb) && ca !== cb) add(1, `thiên can ${ca} – ${cb} hợp`);
+  const ha = CAN_HANH[ca], hb = CAN_HANH[cb], duong = (CAN.indexOf(ca) % 2) === (CAN.indexOf(cb) % 2);
+  if (duong && KHAC[ha] === hb) add(-1, `thiên can ${ca} (${ha}) khắc ${cb} (${hb})`);
+  else if (duong && KHAC[hb] === ha) add(-1, `thiên can ${cb} (${hb}) khắc ${ca} (${ha})`);
+  const ma = a.hanh, mb = b.hanh;
+  if (SINH[ma] === mb) add(1, `mệnh anh (${ma}) sinh mệnh họ (${mb}): anh hay là người hỗ trợ, cho đi`);
+  else if (SINH[mb] === ma) add(1, `mệnh họ (${mb}) sinh mệnh anh (${ma}): họ dễ nâng đỡ anh`);
+  else if (KHAC[ma] === mb) add(-1, `mệnh anh (${ma}) khắc mệnh họ (${mb})`);
+  else if (KHAC[mb] === ma) add(-1, `mệnh họ (${mb}) khắc mệnh anh (${ma})`);
+  else if (ma === mb) ly.push({ t: `cùng hành ${ma}: bình hòa`, d: 0 });
+  const muc = diem >= 3 ? 'Hợp' : diem >= 1 ? 'Khá hợp' : diem === 0 ? 'Bình hòa' : diem >= -2 ? 'Hơi kỵ' : 'Xung';
+  // Hành thông quan: hành khắc → (sinh X) → X sinh hành bị khắc. Kim khắc Mộc thì Thủy làm cầu.
+  let thongQuan = null;
+  const khacCap = KHAC[ma] === mb ? [ma, mb] : KHAC[mb] === ma ? [mb, ma] : KHAC[ha] === hb && duong ? [ha, hb] : KHAC[hb] === ha && duong ? [hb, ha] : null;
+  if (khacCap) { const h = SINH[khacCap[0]]; thongQuan = { hanh: h, mau: MAU_HANH[h], tu: khacCap[0], den: khacCap[1] }; }
+  const hopVoi = (c) => [LUC_HOP[c], ...TAM_HOP.find((g) => g.includes(c)).filter((k) => k !== c)];
+  const chung = hopVoi(x).filter((c) => hopVoi(y).includes(c));
+  return { muc, diem, ly_do: ly, thongQuan, cauNoi: chung.length ? chung : [...new Set([LUC_HOP[x], LUC_HOP[y]])], cauNoiChung: chung.length > 0, chiA: x, chiB: y };
+}
+
+/** Việc nên làm để hạn chế, dung hòa xung khắc. rel: quan hệ ('Sếp', 'Đồng nghiệp', …). */
+export function dungHoa(hx, rel = '') {
+  if (!hx) return [];
+  const out = [];
+  if (hx.diem < 0) {
+    out.push(`Cách giao tiếp với người tuổi ${hx.chiB}: ${CACH_CHI[hx.chiB]}`);
+    if (rel === 'Sếp') out.push('Với sếp: báo cáo ngắn bằng văn bản kèm phương án đề xuất; có ý khác thì xin gặp riêng, không phản biện trước đông người; giữ đúng hạn, đúng lời hứa.');
+    else if (rel === 'Đồng nghiệp' || rel === 'Đối tác') out.push('Việc chung: chốt phân công, mốc thời gian bằng văn bản; tránh việc mơ hồ, tiền chung không rõ ràng; chủ động giúp họ một việc nhỏ trước.');
+    else if (rel === 'Gia đình' || rel === 'Họ hàng') out.push('Trong nhà: không quyết chuyện lớn lúc đang nóng; nói "anh thấy…" thay vì "em/ông lúc nào cũng…"; để qua một đêm rồi hãy bàn lại.');
+    else out.push('Giữ nhịp hỏi thăm đều, nhẹ nhàng; tránh tranh luận chuyện nhạy cảm (tiền bạc, chính trị) khi chưa đủ thân.');
+    out.push(`Khi cần bàn việc lớn: nhắn trước nội dung, hẹn giờ; đi cùng một người hợp cả hai (tuổi ${hx.cauNoi.join(', ')}) làm cầu nối.`);
+    if (hx.thongQuan) out.push(`Hành thông quan là ${hx.thongQuan.hanh} (${hx.thongQuan.tu} sinh ${hx.thongQuan.hanh}, ${hx.thongQuan.hanh} sinh ${hx.thongQuan.den}): khi gặp có thể chọn trang phục, quà, chỗ ngồi mang hành ${hx.thongQuan.hanh} (màu ${hx.thongQuan.mau}).`);
+    out.push('Điểm tựa thật sự vẫn là cách cư xử: lắng nghe hết ý, ghi nhận công sức, giữ chữ tín. Xung tuổi chỉ là lời nhắc để cẩn thận hơn.');
+  } else {
+    out.push(`Hợp tuổi: thuận lợi để hợp tác, nhờ việc, rủ cafe. Cách giữ: ${CACH_CHI[hx.chiB]}`);
+  }
+  return out;
+}

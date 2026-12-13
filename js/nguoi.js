@@ -10,6 +10,7 @@ import { addPhotos } from './photos.js';
 import { ciPhotos, peoplePicker } from './places.js';
 import { isBoss, headExtra, bossSections, bindBoss, ptDetail, ptColors, ggLookup, ggLabel, saveContact, relHints } from './hoso.js';
 import { phongThuy } from './phongthuy.js';
+import { personKetNoi, canLienLac, ttOf, VONG, vongOf, MUC_TEN, toiOf, hxLine } from './ketnoi_ui.js';
 
 const QUAN_HE = ['Gia đình', 'Họ hàng', 'Bạn bè', 'Đồng nghiệp', 'Sếp', 'Đối tác', 'Hàng xóm', 'Khác'];
 const HUE = { 'Gia đình': 'red', 'Họ hàng': 'red', 'Bạn bè': 'green', 'Đồng nghiệp': 'blue', 'Sếp': 'purple', 'Đối tác': 'yellow', 'Hàng xóm': 'green', 'Khác': 'gray' };
@@ -21,30 +22,39 @@ const initials = (n) => { const w = String(n.ten_goi || n.ten || '?').trim().spl
 const notesOf = (id) => store.all('ghi_nho').filter((g) => (g.nguoi_ids || []).includes(id)).sort((a, b) => (String(a.ngay || a.created_at) < String(b.ngay || b.created_at) ? 1 : -1));
 const relsOf = (id) => store.all('quan_he').filter((q) => q.nguoi_id === id || q.voi_id === id);
 
-let filt = 'all', q = '';
+let filt = 'all', q = '', mode = 'vong';
+const MODES = [['vong', 'Theo vòng'], ['can', 'Cần liên lạc'], ['qh', 'Quan hệ']];
 export function peopleView() {
-  let list = store.all('nguoi');
+  const toi = toiOf();
+  let list = store.all('nguoi').filter((n) => n.quan_he !== 'Bản thân');
   const counts = {}; list.forEach((n) => { counts[n.quan_he || 'Khác'] = (counts[n.quan_he || 'Khác'] || 0) + 1; });
   if (filt !== 'all') list = list.filter((n) => (n.quan_he || 'Khác') === filt);
   if (q) { const f = fold(q); list = list.filter((n) => fold([n.ten, n.ten_goi, n.don_vi, n.chuc_vu, n.noi_o, (n.so_thich || []).join(' '), (n.tinh_cach || []).join(' '), n.nguoi_than, n.ghi_chu].join(' ')).includes(f)); }
   const last = (n) => notesOf(n.id)[0];
   list.sort((a, b) => String(last(b)?.ngay || last(b)?.created_at || b.updated_at) .localeCompare(String(last(a)?.ngay || last(a)?.created_at || a.updated_at)));
-  const card = (n) => { const g = last(n); return html`<button class="pp-card" data-person="${n.id}">
-    <span class="pp-av av-${HUE[n.quan_he] || 'gray'}">${initials(n)}</span>
-    <span class="pp-txt"><b>${goi(n)}</b><small>${[n.quan_he && n.quan_he !== 'Khác' ? n.quan_he : '', n.chuc_vu, n.don_vi].filter(Boolean).join(' · ')}</small>
+  const card = (n) => { const g = last(n), tt = ttOf(n); return html`<button class="pp-card" data-person="${n.id}">
+    <span class="pp-av av-${HUE[n.quan_he] || 'gray'}">${initials(n)}${tt ? html`<i class="kn-dot kn-${tt.muc}" title="${MUC_TEN[tt.muc]}"></i>` : ''}</span>
+    <span class="pp-txt"><b>${goi(n)}</b>${tt && (tt.muc === 'do' || tt.muc === 'lau') ? html`<small class="kn-due">${tt.lan_cuoi ? tt.cach + ' ngày chưa liên lạc' : 'chưa ghi liên lạc'}</small>` : ''}<small>${[n.quan_he && n.quan_he !== 'Khác' ? n.quan_he : '', n.chuc_vu, n.don_vi].filter(Boolean).join(' · ')}</small>
       ${(n.so_thich || []).length ? html`<span class="pp-tags">${n.so_thich.slice(0, 3).map((t) => html`<i>${t}</i>`)}</span>` : ''}
       ${g ? html`<em>${String(g.noi_dung).slice(0, 70)}</em>` : ''}</span></button>`; };
   return html`<header class="page-head"><h1>Người quen</h1><div class="filters" style="margin:0">
       ${canPickContacts() ? html`<button class="btn btn-ghost" data-pick-contacts>${icon('phone')} Từ danh bạ</button>` : ''}
       <button class="btn btn-ghost" data-new="nguoi">＋ Người</button></div></header>
     <input class="nx-search" type="search" id="people-search" placeholder="Tìm: tên, sở thích, nơi ở… (vd: thích đọc sách)" value="${q}" autocomplete="off">
-    <div class="chips pp-filt"><button class="chip ${filt === 'all' ? 'on' : ''}" data-pfilt="all">Tất cả ${store.all('nguoi').length}</button>${QUAN_HE.filter((k) => counts[k]).map((k) => html`<button class="chip ${filt === k ? 'on' : ''}" data-pfilt="${k}">${k} ${counts[k]}</button>`)}</div>
-    ${list.length ? html`<div class="pp-grid">${list.map(card)}</div>` : html`<p class="empty big">${store.all('nguoi').length ? 'Không ai khớp.' : 'Chưa có ai. Bấm “＋ Người”, hoặc ở nút ＋ chọn “Ghi về người” mỗi khi biết thêm điều gì về ai đó.'}</p>`}
+    <div class="seg pp-mode">${MODES.map(([k, l]) => html`<button class="${mode === k ? 'on' : ''}" data-pmode="${k}">${l}${k === 'can' && canLienLac(list).length ? html` <em class="kn-badge">${canLienLac(list).length}</em>` : ''}</button>`)}</div>
+    ${!toi ? html`<p class="hint kn-toi-hint">Thêm <button type="button" class="link" data-kn-toi>hồ sơ của anh</button> (năm sinh, giới tính) để xem hợp/xung tuổi với từng người.</p>` : ''}
+    ${mode === 'qh' ? html`<div class="chips pp-filt"><button class="chip ${filt === 'all' ? 'on' : ''}" data-pfilt="all">Tất cả ${Object.values(counts).reduce((a, b) => a + b, 0)}</button>${QUAN_HE.filter((k) => counts[k]).map((k) => html`<button class="chip ${filt === k ? 'on' : ''}" data-pfilt="${k}">${k} ${counts[k]}</button>`)}</div>` : ''}
+    ${!list.length ? html`<p class="empty big">${store.all('nguoi').length ? 'Không ai khớp.' : 'Chưa có ai. Bấm “＋ Người”, hoặc ở nút ＋ chọn “Ghi về người” mỗi khi biết thêm điều gì về ai đó.'}</p>`
+      : mode === 'can' ? (() => { const c = canLienLac(list); return c.length ? html`<p class="hint">Xếp theo mức "nguội": quá nhịp càng lâu càng lên đầu. Mở hồ sơ để xem câu hỏi thăm gợi ý.</p><div class="pp-grid">${c.map((x) => card(x.n))}</div>` : html`<p class="empty big">Không ai quá hạn liên lạc. Tốt lắm!</p>`; })()
+      : mode === 'vong' ? html`${VONG.map((v) => { const g = list.filter((n) => vongOf(n)?.k === v.k); return g.length ? html`<h4 class="ios-g">Vòng ${v.n} · ${v.ten} <small>${g.length} người · nhịp ~${v.nhip} ngày · ${v.kenh.toLowerCase()}</small></h4><div class="pp-grid">${g.map(card)}</div>` : ''; })}
+        ${(() => { const g = list.filter((n) => !vongOf(n)); return g.length ? html`<h4 class="ios-g">Chưa xếp vòng <small>${g.length} người · mở hồ sơ để chọn vòng</small></h4><div class="pp-grid">${g.map(card)}</div>` : ''; })()}`
+      : html`<div class="pp-grid">${list.map(card)}</div>`}
     <p class="hint center">Chỉ lưu điều anh tự ghi. <a href="#/danh-ba">Đơn vị trực thuộc</a></p>`;
 }
 
 export function bindPeople(root, rerender) {
   root.querySelectorAll('[data-pfilt]').forEach((b) => b.addEventListener('click', () => { filt = b.dataset.pfilt; rerender(); }));
+  root.querySelectorAll('[data-pmode]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.pmode; if (mode !== 'qh') filt = 'all'; rerender(); }));
   const s = root.querySelector('#people-search');
   s?.addEventListener('input', () => { q = s.value; const pos = s.selectionStart; rerender(); const n = document.getElementById('people-search'); n?.focus(); n?.setSelectionRange(pos, pos); });
   root.querySelectorAll('[data-person]').forEach((b) => b.addEventListener('click', () => openPerson(b.dataset.person)));
@@ -102,10 +112,12 @@ export function openPerson(id) {
       <div class="pf-head"><span class="pp-av big av-${HUE[p.quan_he] || 'gray'}">${initials(p)}</span>
         <div><h3>${goi(p)}</h3>${p.ten_goi && p.ten_goi !== p.ten ? html`<small>${p.ten}</small>` : ''}
           <p>${[p.quan_he && p.quan_he !== 'Khác' ? p.quan_he : '', p.chuc_vu, p.don_vi, p.noi_o ? 'sống ở ' + p.noi_o : ''].filter(Boolean).join(' · ')}</p>${headExtra(p)}</div></div>
-      <div class="pf-acts">${p.dien_thoai ? html`<a class="btn btn-ghost" href="tel:${p.dien_thoai}">${icon('phone')} Gọi</a><a class="btn btn-ghost" href="sms:${p.dien_thoai}">Nhắn</a>` : canPickContacts() ? html`<button type="button" class="btn btn-ghost" data-pf-contact>${icon('phone')} Lấy số từ danh bạ</button>` : ''}
+      ${hxLine(p)}
+      <div class="pf-acts">${p.dien_thoai ? html`<a class="btn btn-ghost" href="tel:${p.dien_thoai}" data-kn-log="${p.id}" data-kieu="Gọi">${icon('phone')} Gọi</a><a class="btn btn-ghost" href="sms:${p.dien_thoai}" data-kn-log="${p.id}" data-kieu="Nhắn">Nhắn</a>` : canPickContacts() ? html`<button type="button" class="btn btn-ghost" data-pf-contact>${icon('phone')} Lấy số từ danh bạ</button>` : ''}
         <button type="button" class="btn btn-ghost" data-pf-edit>${icon('pen')} Sửa</button>
         <button type="button" class="btn btn-ghost pf-delbtn" data-pf-remove aria-label="Xóa người này">Xóa</button></div>
       ${(p.so_thich || []).length || (p.tinh_cach || []).length ? html`<div class="pf-tags">${(p.so_thich || []).map((t) => html`<span class="tag tag-like">${t}</span>`)}${(p.tinh_cach || []).map((t) => html`<span class="tag">${t}</span>`)}</div>` : html`<p class="hint">Chưa ghi sở thích, tính cách: bấm Sửa.</p>`}
+      ${personKetNoi(p)}
       ${boss ? bossSections(p) : ''}
       <h4 class="ios-g">Người thân & quan hệ</h4>
       <ul class="ios-list">${rels.map(({ r, other, cau, rev }) => html`<li class="pf-rel"><button type="button" class="ios-row" data-pf-go="${other?.id || ''}"><span class="ios-t"><span class="pf-sent">${rev ? html`<b>${goi(other)}</b> ${cau}` : html`${goi(p)} ${cau} <b>${goi(other)}</b>`}</span></span><span class="ios-chev">›</span></button><button type="button" class="icon-btn sm" data-pf-unrel="${r.id}" aria-label="Bỏ liên kết">✕</button></li>`)}
@@ -147,6 +159,8 @@ export function openPerson(id) {
   draw();
   openSheet(box, { title: goi(n) });
   const unsub = store.subscribe(() => { if (!box.isConnected) return unsub(); if (!box.contains(document.activeElement)) draw(); });
+  const re = () => { if (!box.isConnected) return document.removeEventListener('bnth-rerender', re); draw(); };
+  document.addEventListener('bnth-rerender', re);
 }
 
 /** Xóa người lưu nhầm: đưa vào lưu trữ cùng các liên kết quan hệ, quá trình công tác; ghi chú chỉ về riêng người này. Hoàn tác được. */

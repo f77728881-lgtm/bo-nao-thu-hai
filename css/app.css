@@ -1581,7 +1581,7 @@ body.dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; 
 .ne-rich .md-box { cursor: pointer; user-select: none; }
 .ne-rich blockquote { margin: 6px 0; padding: 4px 12px; border-left: 3px solid var(--primary); color: var(--muted); }
 .ne-rich mark { background: color-mix(in srgb, #ffd54a 60%, transparent); color: inherit; padding: 0 2px; border-radius: 3px; }
-.ne-rich .md-gap { height: 10px; }
+.ne-rich .md-gap { min-height: 10px; } /* dòng gõ sau Enter có thể mang lớp này: không ép cao 10px */
 .ne-fmt button.on { background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary); }
 .ic-sun { color: #ff9f0a; } .ic-rain { color: #0a84ff; } .ic-heart { color: #ff375f; } .ic-star { color: #ffb800; }
 .ic-m1 { color: #ff453a; } .ic-m2 { color: #ff9f0a; } .ic-m3 { color: var(--muted); } .ic-m4 { color: #30b0c7; } .ic-m5 { color: #30d158; }

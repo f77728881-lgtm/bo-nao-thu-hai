@@ -122,7 +122,8 @@ export function htmlToMd(root) {
       else if (t === 'BLOCKQUOTE') { flush(); inl(c).split('\n').filter((l) => l.trim()).forEach((l) => out.push('> ' + l.trim())); }
       else if (t === 'DIV' || t === 'P') {
         flush();
-        if (c.classList.contains('md-gap')) { out.push(''); return; }
+        // Dòng trống dựng sẵn; trình duyệt nhân bản lớp này cho dòng mới gõ sau Enter → chỉ coi là trống khi không có chữ.
+        if (c.classList.contains('md-gap') && !c.textContent.trim()) { out.push(''); return; }
         const inner = c.querySelector('ul,ol,h3,h4,blockquote,div,p') ? blocks(c) : inl(c).split('\n');
         if (!inner.length || (inner.length === 1 && !inner[0].trim() && !c.querySelector('br'))) out.push('');
         else inner.forEach((l) => out.push(l));

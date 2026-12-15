@@ -194,7 +194,7 @@ export function openConnect(rerender) {
   const warn = secretWarn();
   const body = html`
     <div class="hr-conn ${st?.du_lieu?.nguon === 'mac' ? 'on' : ''}">${st?.du_lieu?.nguon === 'mac' ? html`💻 Máy Mac${st.du_lieu.may ? ' ' + st.du_lieu.may : ''} đang gửi số liệu <small>lần gần nhất ${when(st.du_lieu.cap_nhat)}</small>` : '💻 Chưa có máy Mac gửi số liệu'}</div>
-    <p class="hint">Máy Mac đọc 3 tệp trong thư mục OneDrive đã đồng bộ, 20 phút kiểm tra một lần, chỉ gửi khi tệp đổi. Máy tắt thì app giữ số liệu lần cuối.</p>
+    <p class="hint">Máy Mac đọc các tệp Biến động, Cơ cấu, Thẩm định và file Danh sách nhân sự HRMS trong thư mục OneDrive đã đồng bộ, 20 phút kiểm tra một lần, chỉ gửi khi tệp đổi. Máy tắt thì app giữ số liệu lần cuối.</p>
     <form class="hr-form" data-hr-form>
       <details><summary>Đường dẫn tệp trên OneDrive</summary>
         <p class="hint">{nam} tự thay bằng năm hiện tại. Đầu năm, nếu chưa có tệp năm mới thì dùng tệp năm trước. Tệp Cơ cấu: tự chọn thư mục “Tháng N” mới nhất, tệp có chữ “(tự động)” sửa gần nhất.</p>
@@ -202,6 +202,7 @@ export function openConnect(rerender) {
         <div class="field"><label>Thư mục báo cáo (chứa Tháng N/1-Cơ cấu)</label><input name="co_cau_thu_muc" value="${c.co_cau_thu_muc || ''}"></div>
         <div class="field"><label>Tên tệp Cơ cấu có chứa</label><input name="co_cau_loc" value="${c.co_cau_loc || ''}"></div>
         <div class="field"><label>Tệp Thẩm định</label><input name="tham_dinh" value="${c.tham_dinh || ''}"></div>
+        <div class="field"><label>Thư mục Danh sách nhân sự HRMS (file DanhsachNhansu… mới nhất → Google Danh bạ)</label><input name="danh_sach_thu_muc" value="${c.danh_sach_thu_muc || ''}"></div>
         <button class="btn" type="submit">Lưu đường dẫn</button>
       </details>
     </form>

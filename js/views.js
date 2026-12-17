@@ -24,6 +24,7 @@ import { weeklyCta } from './weekly.js';
 import * as weather from './weather.js';
 import { hrSubtitle, hrForSearch, answerHtml, hrHitsHtml } from './hr.js';
 import { financeSummary, tien } from './finance.js';
+import { deskCard } from './desk.js';
 const financeSub = () => { const s = financeSummary(today().slice(0, 7)); return store.all('danh_muc').length ? `tháng này chi ${tien(s.chi)}${s.cho_duyet ? ' · ' + s.cho_duyet + ' chờ duyệt' : ''}` : 'thu chi, ngân sách'; };
 import { understand, hrHits, BOOK, BOOK_IDS, tipOfDay } from './ask.js';
 
@@ -77,6 +78,14 @@ export function todayView() {
     ...gToday.map((e) => ({ k: gcal.timeKey(e.bat_dau), mine: !DOF_TITLE.test(e.ten) || isMine(e.ten), row: gcal.gcalRow(e) }))]
     .sort((a, b) => (a.k < b.k ? -1 : 1));
   const mineRows = items.filter((x) => x.mine).map((x) => x.row);
+  // Bàn làm việc: lịch của anh (bỏ lịch công ty khác) + việc ứng viên theo thứ tự ưu tiên.
+  const deskEv = [...events.filter((e) => !isDofEvent(e) || isMine(e.ten)), ...gToday.filter((e) => !DOF_TITLE.test(e.ten) || isMine(e.ten))];
+  const seen = new Set(), deskCand = [];
+  const pushC = (v) => { if (v && isOpen(v) && !seen.has(v.id)) { seen.add(v.id); deskCand.push(v); } };
+  todayPriorities().forEach(pushC); overdue.forEach(pushC); due.forEach(pushC);
+  tasks.filter((v) => v.gap && v.quan_trong).sort(byWhen('han')).forEach(pushC);
+  tasks.filter((v) => v.trang_thai === 'Đang làm').sort(byWhen('han')).forEach(pushC);
+  tasks.filter((v) => v.han && dayOf(v.han) <= addDays(t, 3)).sort(byWhen('han')).forEach(pushC);
   const otherRows = items.filter((x) => !x.mine).map((x) => x.row);
 
   const docs = store.all('van_ban').filter((d) => todayTab !== 'ca_nhan' && d.trang_thai !== 'Xong' && d.vai_tro !== 'Xem để biết' && d.han_xu_ly && dayOf(d.han_xu_ly) <= in7).sort(byWhen('han_xu_ly'));
@@ -112,6 +121,7 @@ export function todayView() {
     ${!statFilter ? askTipCard() : ''}
     <div class="today ${off ? 'no-rail' : ''}">
       <div class="today-main">
+        ${!statFilter ? o(0, deskCard({ t, ev: deskEv, cand: deskCand })) : ''}
         ${o(0, inboxCard())}
         ${!off ? o(1, focusCard()) : ''}
         ${o(2, tabs)}${o(3, stats)}

@@ -2165,3 +2165,24 @@ button.hr-kpi.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .lg-all td, .lg-all th { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
 .lg-all td:last-child, .lg-all th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .lg-all tr.on { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+/* Hôm nay › Bàn làm việc (dải thời gian, việc nên làm, từ lần xem trước) */
+.desk .desk-sub { font-weight: 500; color: var(--muted); font-size: 0.8rem; margin-left: 6px; }
+.desk-line { position: relative; height: 34px; margin: 10px 2px 22px; border-radius: 8px; background: var(--surface-2); }
+.desk-line i { position: absolute; top: 0; bottom: 0; border-radius: 6px; }
+.dl-free { background: color-mix(in srgb, #3fb37f 22%, transparent); }
+.dl-busy { background: color-mix(in srgb, var(--accent) 70%, transparent); top: 6px !important; bottom: 6px !important; }
+.dl-now { width: 2px; background: #e5534b; top: -4px !important; bottom: -4px !important; }
+.dl-tick { position: absolute; top: 38px; transform: translateX(-50%); font-size: 0.7rem; color: var(--muted); }
+.desk-ev { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.desk-chip { font-size: 0.78rem; padding: 4px 8px; border-radius: 8px; background: var(--surface-2); }
+.desk-chip.past { opacity: 0.5; }
+.desk-cols { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+@media (max-width: 640px) { .desk-cols { grid-template-columns: 1fr; } }
+.desk-h { font-size: 0.8rem; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+.desk-plan, .desk-since { list-style: none; margin: 0; padding: 0; }
+.desk-plan li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.desk-plan .dp-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk-plan small { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.desk-since li { padding: 5px 0; font-size: 0.875rem; }
+.desk-since a { color: inherit; text-decoration: none; }

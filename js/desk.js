@@ -21,8 +21,9 @@ export function estMin(v) {
 
 /** Khối bận trong ngày t (phút), gộp chồng lấn. ev: [{ bat_dau, ket_thuc, ca_ngay }] */
 export function busyBlocks(ev, t) {
-  const b = ev.filter((e) => !e.ca_ngay).map((e) => {
-    const s = dayOf(e.bat_dau) < t ? 0 : minOf(e.bat_dau), en = dayOf(e.ket_thuc || e.bat_dau) > t ? 1440 : minOf(e.ket_thuc);
+  // Lịch kéo nhiều ngày (chuyến đi, lịch trực…) coi như lịch cả ngày: không chiếm dải giờ.
+  const b = ev.filter((e) => !e.ca_ngay && dayOf(e.bat_dau) === t && dayOf(e.ket_thuc || e.bat_dau) === t).map((e) => {
+    const s = minOf(e.bat_dau), en = minOf(e.ket_thuc);
     return s === null ? null : [s, en === null || en <= s ? s + 60 : en];
   }).filter(Boolean).sort((a, b) => a[0] - b[0]);
   const out = [];
@@ -57,7 +58,8 @@ export function plan(tasks, slots) {
 function seenMark() {
   let m = sessionStorage.getItem('bnth.deskPrev');
   if (m === null) {
-    m = localStorage.getItem('bnth.deskSeen') || '';
+    // Lần đầu: tính từ đầu ngày (0:00 giờ Việt Nam).
+    m = localStorage.getItem('bnth.deskSeen') || new Date(Date.parse(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) + 'T00:00:00+07:00')).toISOString();
     sessionStorage.setItem('bnth.deskPrev', m);
     localStorage.setItem('bnth.deskSeen', new Date().toISOString());
   }
@@ -82,12 +84,12 @@ export function deskCard({ t, ev, cand }) {
   const allFree = freeSlots(busy, 0);
   const freeLeft = freeSlots(busy, nowMin);
   const freeMin = freeLeft.reduce((a, [x, y]) => a + y - x, 0);
-  const meetings = ev.filter((e) => !e.ca_ngay).length;
+  const meetings = ev.filter((e) => !e.ca_ngay && dayOf(e.bat_dau) === t && dayOf(e.ket_thuc || e.bat_dau) === t).length;
   const rows = plan(cand.slice(0, 5), freeLeft);
   const prev = seenMark(), s = sinceLast(prev);
   const pct = (m) => ((Math.min(Math.max(m, VIEW[0]), VIEW[1]) - VIEW[0]) / (VIEW[1] - VIEW[0]) * 100).toFixed(2);
   const ticks = [480, 600, 720, 840, 960];
-  const timed = ev.filter((e) => !e.ca_ngay && minOf(e.bat_dau) !== null).sort((a, b) => (a.bat_dau < b.bat_dau ? -1 : 1));
+  const timed = ev.filter((e) => !e.ca_ngay && dayOf(e.bat_dau) === t && dayOf(e.ket_thuc || e.bat_dau) === t && minOf(e.bat_dau) !== null).sort((a, b) => (a.bat_dau < b.bat_dau ? -1 : 1));
   const sub = nowMin >= CA[1][1] ? `${meetings} lịch hôm nay · hết giờ làm việc` : `${meetings} lịch hôm nay · còn ${dur(freeMin)} trống để tập trung`;
   return html`<section class="card desk">
     <h3 class="card-title">🗂️ Bàn làm việc <small class="desk-sub">${sub}</small></h3>

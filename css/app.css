@@ -2221,3 +2221,30 @@ html[data-skin="am"] .dl-free { background: color-mix(in srgb, var(--primary) 14
 .cho-n.mid { background: var(--yellow-bg); color: var(--yellow); }
 .cho-n.old { background: var(--red-bg); color: var(--red); }
 @media (max-width: 640px) { .cho-list .row { flex-wrap: wrap; } .cho-act { width: 100%; justify-content: flex-start; } }
+
+/* Nhân sự › Quy định */
+.qd .field input[type=search] { width: 100%; }
+.qd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.qd-chips button { border: 1px solid var(--line, rgba(0,0,0,.12)); background: transparent; color: inherit; border-radius: 999px; padding: 4px 10px; font-size: .8125rem; }
+.qd-chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.qd-chips.sug button { opacity: .8; font-style: italic; }
+.qd-hits { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.qd-hits button, .qd-docs button { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; }
+.qd-hits button { padding: 10px 12px; border-radius: 12px; background: var(--card, rgba(127,127,127,.08)); }
+.qd-hits p { margin: 4px 0 0; font-size: .875rem; line-height: 1.45; opacity: .85; }
+.qd-h1 { font-size: .9375rem; }
+.qd-src { opacity: .7; font-size: .8125rem; }
+.qd-hl { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: .6875rem; vertical-align: middle; background: rgba(200,60,40,.15); color: #b33; }
+.qd-hl.draft { background: rgba(200,150,0,.18); color: #a07000; }
+.qd-docs { margin-top: 14px; }
+.qd-docs h3 { font-size: .8125rem; text-transform: uppercase; letter-spacing: .04em; opacity: .6; margin: 12px 0 4px; }
+.qd-docs ul { list-style: none; padding: 0; margin: 0; }
+.qd-docs li button { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); }
+.qd-docs li small { display: block; opacity: .65; }
+.qd-read h3 { margin: 6px 0 8px; font-size: 1.05rem; }
+.qd-ch { font-size: .8125rem; opacity: .7; margin: 4px 0 0; }
+.qd-text { white-space: pre-wrap; line-height: 1.55; font-size: .9375rem; }
+.qd-nav { display: flex; gap: 6px; justify-content: space-between; margin: 14px 0 8px; flex-wrap: wrap; }
+.qd-toc ul { list-style: none; padding: 0; margin: 6px 0; max-height: 45vh; overflow: auto; }
+.qd-toc button { all: unset; cursor: pointer; display: block; padding: 5px 0; font-size: .875rem; }
+.qd-toc button.on { font-weight: 600; color: var(--accent); }

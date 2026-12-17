@@ -25,6 +25,7 @@ import * as weather from './weather.js';
 import { hrSubtitle, hrForSearch, answerHtml, hrHitsHtml } from './hr.js';
 import { financeSummary, tien } from './finance.js';
 import { deskCard } from './desk.js';
+import { waitingCount } from './cho.js';
 const financeSub = () => { const s = financeSummary(today().slice(0, 7)); return store.all('danh_muc').length ? `tháng này chi ${tien(s.chi)}${s.cho_duyet ? ' · ' + s.cho_duyet + ' chờ duyệt' : ''}` : 'thu chi, ngân sách'; };
 import { understand, hrHits, BOOK, BOOK_IDS, tipOfDay } from './ask.js';
 
@@ -121,7 +122,7 @@ export function todayView() {
     ${!statFilter ? askTipCard() : ''}
     <div class="today ${off ? 'no-rail' : ''}">
       <div class="today-main">
-        ${!statFilter ? o(0, deskCard({ t, ev: deskEv, cand: deskCand })) : ''}
+        ${!statFilter ? o(0, deskCard({ t, ev: deskEv, cand: deskCand, cho: waitingCount() })) : ''}
         ${o(0, inboxCard())}
         ${!off ? o(1, focusCard()) : ''}
         ${o(2, tabs)}${o(3, stats)}
@@ -599,6 +600,7 @@ export function moreView() {
   const groups = [
     ['Công việc', [
       ['#/van-ban', 'doc', 'Văn bản', `${n('van_ban', (d) => d.trang_thai !== 'Xong' && (d.vai_tro === 'Chủ trì' || d.vai_tro === 'Phối hợp'))} cần xử lý`],
+      ['#/cho', 'list', 'Chờ phản hồi', `${waitingCount()} mục đang chờ người khác`],
       ['#/nhan-su', 'people', 'Nhân sự', isLocked() ? '🔒 đang khóa' : hrSubtitle()]]],
     ['Tài chính', [
       ['#/tai-chinh', 'cash', 'Tài chính', isLocked() ? '🔒 đang khóa' : financeSub()]]],

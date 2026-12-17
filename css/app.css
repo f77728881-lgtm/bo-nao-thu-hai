@@ -2186,3 +2186,38 @@ button.hr-kpi.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .desk-plan small { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .desk-since li { padding: 5px 0; font-size: 0.875rem; }
 .desk-since a { color: inherit; text-decoration: none; }
+
+/* =====================================================================
+   Diện mạo "Sáng ấm": bàn làm việc giấy kem, nhấn xanh rêu, tiêu đề chữ có chân.
+   ===================================================================== */
+html[data-skin="am"] {
+  --bg: #F4EFE6; --surface: #FFFDF8; --surface-2: #F2EBDD; --text: #2B2722; --muted: #7C7366; --line: #E7DECF;
+  --primary: #2F6B4F; --accent: #2F6B4F; --primary-ink: #FFFFFF; --primary-soft: #E3EEE6;
+  --green: #2F7D5B; --green-bg: #E3F1E8; --red: #C2452F; --red-bg: #F9E4DE; --yellow: #A86B12; --yellow-bg: #F8EDD8;
+  --blue: #3A6EA5; --blue-bg: #E4EDF6; --gray-bg: #EFE9DE;
+  --f-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Noto Serif', serif;
+  --radius: 16px; --shadow: 0 1px 2px rgba(60, 45, 20, .05), 0 4px 14px rgba(60, 45, 20, .05);
+}
+html[data-skin="am"][data-theme="dark"] {
+  --bg: #1C1915; --surface: #25211C; --surface-2: #2E2923; --text: #EFE8DC; --muted: #A89E8F; --line: #3A342C;
+  --primary: #8CC7A4; --accent: #8CC7A4; --primary-ink: #10241A; --primary-soft: #23382C;
+  --green: #8CC7A4; --green-bg: #22352A; --red: #F08A75; --red-bg: #3D2520; --yellow: #E3B565; --yellow-bg: #3A2F1C;
+  --shadow: none;
+}
+html[data-skin="am"] body { background: var(--bg); }
+html[data-skin="am"] .tt-hello, html[data-skin="am"] .page-head h1 { font-family: var(--f-serif); font-weight: 600; letter-spacing: -.02em; }
+html[data-skin="am"] .tt-hello { font-size: clamp(2rem, 5vw, 2.6rem); }
+html[data-skin="am"] .card-title { font-family: var(--f-serif); font-weight: 600; }
+html[data-skin="am"] .card { border: 1px solid var(--line); box-shadow: var(--shadow); }
+html[data-skin="am"] .nav a.on { color: var(--primary); background: var(--primary-soft); border-radius: 10px; }
+html[data-skin="am"] .seg button.on, html[data-skin="am"] .seg a.on { background: var(--primary); color: var(--primary-ink); }
+html[data-skin="am"] .dl-busy { background: color-mix(in srgb, var(--primary) 75%, transparent); }
+html[data-skin="am"] .dl-free { background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.desk-warn { margin: 0 0 8px; font-size: 0.82rem; color: var(--red); }
+/* Chờ phản hồi */
+.cho-list .row { align-items: center; }
+.cho-act { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.cho-n { padding: 1px 8px; border-radius: 999px; background: var(--gray-bg); font-size: 0.75rem; }
+.cho-n.mid { background: var(--yellow-bg); color: var(--yellow); }
+.cho-n.old { background: var(--red-bg); color: var(--red); }
+@media (max-width: 640px) { .cho-list .row { flex-wrap: wrap; } .cho-act { width: 100%; justify-content: flex-start; } }

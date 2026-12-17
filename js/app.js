@@ -13,6 +13,7 @@ import { CONFIG } from './config.js';
 import { Auth, isDemo } from './api.js';
 import * as store from './store.js';
 import * as V from './views.js';
+import { choView } from './cho.js';
 import { openRecord } from './form.js';
 import { parse } from './quickadd.js';
 import { notesView, bindNotes, openNote } from './notes.js';
@@ -61,6 +62,7 @@ const ROUTES = {
   viec: () => tasksView(),
   'ma-tran': () => { V.setTaskMode('matrix'); return V.tasksView(); },
   kanban: () => { V.setTaskMode('kanban'); return V.tasksView(); },
+  cho: () => choView(),
   'nhan-su': () => hrView(render),
   'tai-chinh': () => financeView(),
   'van-ban': () => V.docsView(),
@@ -110,7 +112,7 @@ function render() {
   main.innerHTML = view(arg).__raw;
   if (newRoute) { main.classList.remove('view-enter'); void main.offsetWidth; main.classList.add('view-enter'); } // hiện dần khi đổi màn
   if (openKeys.size) main.querySelectorAll('details > summary').forEach((s) => { if (openKeys.has(sumKey(s))) s.parentElement.open = true; });
-  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === route || ((route === 'bang' || route === 'van-khan') && a.dataset.route === 'them') || ((route === 'ma-tran' || route === 'kanban') && a.dataset.route === 'viec')));
+  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === route || ((route === 'bang' || route === 'van-khan') && a.dataset.route === 'them') || ((route === 'ma-tran' || route === 'kanban' || route === 'cho') && a.dataset.route === 'viec')));
   if (route === 'ghi-chu') bindNotes(main, render);
   if (route === 'hanh-trinh') bindTravel(main, render);
   if (route === 'dia-diem') bindPlaces(main, render, (k) => { setTravelTab(k); location.hash = '#/hanh-trinh'; });

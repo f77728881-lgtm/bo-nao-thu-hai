@@ -54,6 +54,20 @@ export function plan(tasks, slots) {
   });
 }
 
+const short = (s) => String(s || '').replace(/^\s*(\[Doffice\]\s*)?(\[P3\]\s*)?(PC:\s*)?/i, '').slice(0, 42);
+
+/** Các cặp lịch trùng giờ trong ngày (bỏ lịch trước 7:00 và lịch trùng tên — cùng một cuộc họp ở hai lịch). */
+export function overlaps(timed) {
+  const out = [];
+  for (let i = 0; i < timed.length; i++) for (let j = i + 1; j < timed.length; j++) {
+    const a = timed[i], b = timed[j], as = minOf(a.bat_dau), bs = minOf(b.bat_dau);
+    const ae = minOf(a.ket_thuc) ?? as + 60, be = minOf(b.ket_thuc) ?? bs + 60;
+    if (as < 420 || bs < 420 || short(a.ten).toLowerCase() === short(b.ten).toLowerCase()) continue;
+    if (as < be && bs < ae) out.push([a, b]);
+  }
+  return out.slice(0, 3);
+}
+
 // "Lần xem trước": mốc lấy lúc mở app lần đầu trong phiên, giữ nguyên trong phiên để số không nhảy.
 function seenMark() {
   let m = sessionStorage.getItem('bnth.deskPrev');
@@ -78,7 +92,7 @@ export function sinceLast(prev) {
 /**
  * ev: lịch của anh hôm nay [{ ten, bat_dau, ket_thuc, ca_ngay }]; cand: việc ứng viên đã xếp ưu tiên.
  */
-export function deskCard({ t, ev, cand }) {
+export function deskCard({ t, ev, cand, cho = 0 }) {
   const now = vnNow(), nowMin = now.h * 60 + now.mi;
   const busy = busyBlocks(ev, t);
   const allFree = freeSlots(busy, 0);
@@ -90,6 +104,7 @@ export function deskCard({ t, ev, cand }) {
   const pct = (m) => ((Math.min(Math.max(m, VIEW[0]), VIEW[1]) - VIEW[0]) / (VIEW[1] - VIEW[0]) * 100).toFixed(2);
   const ticks = [480, 600, 720, 840, 960];
   const timed = ev.filter((e) => !e.ca_ngay && dayOf(e.bat_dau) === t && dayOf(e.ket_thuc || e.bat_dau) === t && minOf(e.bat_dau) !== null).sort((a, b) => (a.bat_dau < b.bat_dau ? -1 : 1));
+  const trung = overlaps(timed);
   const sub = nowMin >= CA[1][1] ? `${meetings} lịch hôm nay · hết giờ làm việc` : `${meetings} lịch hôm nay · còn ${dur(freeMin)} trống để tập trung`;
   return html`<section class="card desk">
     <h3 class="card-title">🗂️ Bàn làm việc <small class="desk-sub">${sub}</small></h3>
@@ -99,7 +114,8 @@ export function deskCard({ t, ev, cand }) {
       ${nowMin > VIEW[0] && nowMin < VIEW[1] ? html`<i class="dl-now" style="left:${pct(nowMin)}%"></i>` : ''}
       ${ticks.map((m) => html`<span class="dl-tick" style="left:${pct(m)}%">${hm(m).replace(':00', 'h')}</span>`)}
     </div>
-    ${timed.length ? html`<div class="desk-ev">${timed.slice(0, 6).map((e) => html`<span class="desk-chip ${minOf(e.ket_thuc) !== null && dayOf(e.ket_thuc) === t && minOf(e.ket_thuc) < nowMin ? 'past' : ''}"><b>${hm(minOf(e.bat_dau))}</b> ${String(e.ten || '').replace(/^\s*(\[Doffice\]\s*)?(\[P3\]\s*)?(PC:\s*)?/i, '').slice(0, 42)}</span>`)}</div>` : ''}
+    ${trung.map(([a, b]) => html`<p class="desk-warn">⚠️ Trùng giờ ${hm(Math.max(minOf(a.bat_dau), minOf(b.bat_dau)))}: ${short(a.ten)} ↔ ${short(b.ten)}</p>`)}
+    ${timed.length ? html`<div class="desk-ev">${timed.slice(0, 6).map((e) => html`<span class="desk-chip ${minOf(e.ket_thuc) !== null && dayOf(e.ket_thuc) === t && minOf(e.ket_thuc) < nowMin ? 'past' : ''}"><b>${hm(minOf(e.bat_dau))}</b> ${short(e.ten)}</span>`)}</div>` : ''}
     <div class="desk-cols">
       <div>
         <h4 class="desk-h">Việc nên làm</h4>
@@ -113,7 +129,7 @@ export function deskCard({ t, ev, cand }) {
         <ul class="desk-since">
           <li><a href="#/van-ban">📄 <b>${s.vb.length}</b> văn bản mới</a></li>
           <li>✅ <b>${s.xong.length}</b> việc đã xong${s.moi.length ? html` · <b>${s.moi.length}</b> việc mới` : ''}</li>
-          <li><a href="#/kanban">⏳ <b>${s.cho.length}</b> việc đang chờ người khác</a></li>
+          <li><a href="#/cho">⏳ <b>${cho}</b> mục đang chờ người khác →</a></li>
         </ul></div>` : ''}
     </div>
   </section>`;

@@ -121,7 +121,7 @@ export function settingsView() {
     <div class="grid">
       <section class="card settings">
         <h3 class="card-title">${icon('palette')} Diện mạo</h3>
-        <div class="opts">${opt('skin', 'luoi', 'Lưới điện')}${opt('skin', 'ios', 'iOS cổ điển')}</div>
+        <div class="opts">${opt('skin', 'luoi', 'Lưới điện')}${opt('skin', 'am', 'Sáng ấm')}${opt('skin', 'ios', 'iOS cổ điển')}</div>
         <h3 class="card-title">${icon('sun')} Giao diện</h3>
         <div class="opts">${opt('theme', 'light', 'Sáng')}${opt('theme', 'dark', 'Tối')}${opt('theme', 'auto', 'Theo máy')}</div>
         <h3 class="card-title">${icon('type')} Cỡ chữ</h3>

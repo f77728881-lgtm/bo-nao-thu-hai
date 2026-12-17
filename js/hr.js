@@ -206,6 +206,7 @@ export function openConnect(rerender) {
         <button class="btn" type="submit">Lưu đường dẫn</button>
       </details>
     </form>
+    <details class="hr-ts" data-hr-ts><summary>Tham số lương (lương cơ sở EVN)</summary><div data-ts-body><p class="hint">Đang tải…</p></div></details>
     <details class="hr-az"><summary>Lấy thẳng từ OneDrive, không cần Mac (cần Azure)</summary>
     <div class="hr-conn ${st?.ket_noi ? 'on' : ''}">${st?.ket_noi ? html`✅ Đã kết nối OneDrive${st.ket_noi_luc ? html` <small>từ ${when(st.ket_noi_luc)}</small>` : ''}` : '⚪️ Chưa kết nối'}</div>
     ${st?.ket_noi_loi ? html`<p class="hr-err">${st.ket_noi_loi}</p>` : ''}
@@ -238,11 +239,38 @@ export function openConnect(rerender) {
     } catch (err) { errorToast(err); }
   });
   root.querySelector('[data-hr-refresh]')?.addEventListener('click', () => { closeSheet(); refresh(rerender); });
+  tsLoad(root.querySelector('[data-ts-body]'));
   root.querySelector('[data-hr-logout]')?.addEventListener('click', async () => {
     if (!confirm('Ngắt kết nối OneDrive? Số liệu đã tải vẫn giữ lại.')) return;
     try { await call('ms_ngat'); await load(); closeSheet(); rerender?.(); } catch (err) { errorToast(err); }
   });
   return sheet;
+}
+
+/** Tham số lương theo ngày hiệu lực: xem mức đang áp dụng, thêm mốc mới khi EVN/Nhà nước điều chỉnh. */
+const vnd = (n) => Number(n || 0).toLocaleString('vi-VN');
+function tsView(v) {
+  const x = v.luong_co_so, h = x.hien_hanh || {};
+  return html`<p>Đang áp dụng: <b>${vnd(h.muc)} đ</b>${h.tu ? html` <small>từ ${fmtDate(h.tu)}</small>` : ''}</p>
+    <ul class="hr-ts-ls">${x.moc.slice().reverse().map((m) => html`<li>${m.tu ? fmtDate(m.tu) : 'Không rõ ngày'} · ${vnd(m.muc)} đ${m.ghi_chu ? html` <small>${m.ghi_chu}</small>` : ''}</li>`)}</ul>
+    <form class="hr-form" data-ts-form>
+      <div class="field"><label>Mức mới (đồng/tháng)</label><input name="muc" inputmode="numeric" placeholder="vd 3.500.000" required></div>
+      <div class="field"><label>Áp dụng từ ngày</label><input name="tu" type="date" required></div>
+      <div class="field"><label>Căn cứ (số văn bản)</label><input name="ghi_chu" placeholder="vd NĐ …/2027/NĐ-CP, VB …/EVN"></div>
+      <button class="btn" type="submit">Thêm mốc lương cơ sở</button>
+    </form>
+    <p class="hint">Mốc cũ giữ lại để tính đúng các tháng trước. Cùng ngày áp dụng thì thay mức cũ.</p>`;
+}
+async function tsLoad(box) {
+  if (!box) return;
+  try {
+    box.innerHTML = tsView(await call('ns_luong_tham_so')).__raw;
+    box.querySelector('[data-ts-form]').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const p = Object.fromEntries(new FormData(e.target).entries());
+      try { box.innerHTML = tsView(await call('ns_luong_tham_so_luu', { khoa: 'luong_co_so', ...p })).__raw; toast('Đã lưu lương cơ sở'); tsLoad(box); } catch (err) { errorToast(err); }
+    });
+  } catch (err) { box.innerHTML = html`<p class="hr-err">${err.message}</p>`.__raw; }
 }
 
 async function refresh(rerender) {

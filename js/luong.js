@@ -12,9 +12,9 @@ const vnd = (n) => (n === undefined || n === null ? '' : Math.round(n).toLocaleS
 const so = (n) => String(n).replace('.', ',');
 
 function pickList() {
-  const f = fold(q.trim());
-  if (!f || !ds) return [];
-  return ds.filter((x) => fold([x.ten, x.ma, x.cd, x.dv].join(' ')).includes(f)).slice(0, 8);
+  const w = fold(q.trim()).split(/\s+/).filter(Boolean);
+  if (!w.length || !ds) return [];
+  return ds.filter((x) => { const s = fold([x.ten, x.ma, x.cd, x.pb, x.dv].join(' ')); return w.every((t) => s.includes(t)); }).slice(0, 8);
 }
 
 function form() {

@@ -92,7 +92,8 @@ export function sinceLast(prev) {
 /**
  * ev: lịch của anh hôm nay [{ ten, bat_dau, ket_thuc, ca_ngay }]; cand: việc ứng viên đã xếp ưu tiên.
  */
-export function deskCard({ t, ev, cand, cho = 0 }) {
+export function deskCard({ t, ev, cand, cho = 0, pri = [] }) {
+  const priIds = new Set(pri.map((v) => v.id)), priDone = pri.filter((v) => v.trang_thai === 'Xong');
   const now = vnNow(), nowMin = now.h * 60 + now.mi;
   const busy = busyBlocks(ev, t);
   const allFree = freeSlots(busy, 0);
@@ -121,8 +122,10 @@ export function deskCard({ t, ev, cand, cho = 0 }) {
         <h4 class="desk-h">Việc nên làm</h4>
         ${rows.length ? html`<ul class="desk-plan">${rows.map(({ v, phut, luc }) => html`<li data-open="viec/${v.id}">
             <button class="check" data-toggle-task="${v.id}" aria-label="Đánh dấu xong"></button>
-            <span class="dp-t">${v.ten}</span><small>${luc !== null ? hm(luc) + ' · ' : ''}~${phut} phút</small></li>`)}</ul>`
+            <span class="dp-t">${priIds.has(v.id) ? html`<b class="dp-pri" title="Ưu tiên chọn từ tối qua">★</b> ` : ''}${v.ten}</span><small>${luc !== null ? hm(luc) + ' · ' : ''}~${phut} phút</small></li>`)}</ul>`
           : html`<p class="hint">Không còn việc nào cần xếp hôm nay 👏</p>`}
+        ${pri.length ? (priDone.length ? html`<p class="desk-pri-done">★ Ưu tiên đã xong ${priDone.length}/${pri.length}${priDone.length === pri.length ? ' 🎉' : ''}</p>` : '')
+          : html`<p class="hint desk-pri-hint">★ Tối nay Khép lại ngày, chọn 3 ưu tiên cho mai — sáng ra được xếp lên đầu.</p>`}
       </div>
       ${s ? html`<div>
         <h4 class="desk-h">Từ lần xem trước</h4>

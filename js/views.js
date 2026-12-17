@@ -122,9 +122,8 @@ export function todayView() {
     ${!statFilter ? askTipCard() : ''}
     <div class="today ${off ? 'no-rail' : ''}">
       <div class="today-main">
-        ${!statFilter ? o(0, deskCard({ t, ev: deskEv, cand: deskCand, cho: waitingCount() })) : ''}
+        ${!statFilter ? o(0, deskCard({ t, ev: deskEv, cand: deskCand, cho: waitingCount(), pri: todayPriorities() })) : ''}
         ${o(0, inboxCard())}
-        ${!off ? o(1, focusCard()) : ''}
         ${o(2, tabs)}${o(3, stats)}
         ${!statFilter ? o(4, healthCard()) : ''}
         <div class="tw" style="order:9"><div class="grid today-grid">${body}</div></div>
@@ -132,6 +131,7 @@ export function todayView() {
         ${!off ? o(11, closeDayCard()) : ''}
       </div>
       <aside class="today-rail" aria-label="Cá nhân">
+        ${!off ? o(5, learnCard()) : ''}
         ${o(5, todayReadCard())}
         ${o(6, leCard(gToday))}
         ${!off ? html`${o(7, upcomingTripCard())}${o(7, goiYCard())}${o(8, habitStrip())}` : ''}
@@ -140,16 +140,13 @@ export function todayView() {
     </div>`;
 }
 
-/** Ưu tiên hôm nay: 3 việc chọn từ tối qua + buổi học/tập + câu cần ôn — gom một chỗ, gọn. */
-function focusCard() {
-  const pri = todayPriorities();
+/** Học & tập hôm nay (cột phải): buổi học/tập + câu cần ôn. Ưu tiên việc đã gộp vào Bàn làm việc. */
+function learnCard() {
   const rows = [...sessionRows(), flashRow()].filter(Boolean);
-  if (!pri.length && !rows.length) return raw('');
+  if (!rows.length) return raw('');
   return html`<section class="card focus">
-    <h3 class="card-title">${icon('spark')} Ưu tiên hôm nay</h3>
-    ${pri.length ? html`<ol class="pri-list">${pri.map((v) => html`<li class="${v.trang_thai === 'Xong' ? 'is-done' : ''}" data-open="viec/${v.id}">${v.trang_thai === 'Xong' ? '✓ ' : ''}${v.ten}</li>`)}</ol>`
-      : html`<p class="hint">Tối nay khi Khép lại ngày, chọn 3 việc quan trọng nhất cho ngày mai — sáng ra sẽ hiện ở đây.</p>`}
-    ${rows.length ? html`<h4 class="focus-sub">Học & tập</h4><ul class="list">${rows}</ul>` : ''}
+    <h3 class="card-title">${icon('spark')} Học & tập hôm nay</h3>
+    <ul class="list">${rows}</ul>
   </section>`;
 }
 

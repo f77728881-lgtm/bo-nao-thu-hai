@@ -478,8 +478,26 @@ async function start() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Auth.valid()) store.sync(); });
 
   if ('serviceWorker' in navigator && !isDemo() && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    const hadCtl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      // Kiểm tra bản mới khi quay lại app và 30 phút một lần (app mở lâu trên điện thoại).
+      const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+      setInterval(check, 30 * 60e3);
+    }).catch(() => {});
+    // Bản mới đã cài xong (sw.js đổi VERSION): mã đang chạy vẫn là bản cũ cho đến khi tải lại.
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtl) showUpdateBar(); });
   }
+}
+
+function showUpdateBar() {
+  if (document.querySelector('.update-bar')) return;
+  const b = document.createElement('button');
+  b.className = 'update-bar';
+  b.type = 'button';
+  b.innerHTML = '✨ Có bản mới · <b>chạm để tải lại</b>';
+  b.onclick = () => location.reload();
+  document.body.appendChild(b);
 }
 
 start();

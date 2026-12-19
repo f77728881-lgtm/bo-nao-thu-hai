@@ -12,11 +12,13 @@ export const ACCENTS = [
   ['ios', 'Xanh iOS', '#007aff'], ['teal', 'Xanh ngọc', '#0d9488'], ['blue', 'Xanh dương', '#2563eb'], ['violet', 'Tím', '#7c3aed'],
   ['orange', 'Cam đất', '#ea580c'], ['rose', 'Hồng', '#e11d48'], ['navy', 'Xanh than', '#1d3557']
 ];
-const DEFAULTS = { theme: 'auto', size: 'm', accent: 'ios', skin: 'swiss' };
+const DEFAULTS = { theme: 'auto', size: 'm', accent: 'ios', skin: 'kinh' };
 // Một lần: chuyển màu nhấn mặc định cũ (xanh ngọc) sang giao diện iOS.
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (!localStorage.getItem('bnth.ios1')) { if (o.accent === 'teal') { o.accent = 'ios'; localStorage.setItem(KEY, JSON.stringify(o)); } localStorage.setItem('bnth.ios1', '1'); } } catch (e) { /* bỏ qua */ }
 // Một lần (2.49): đổi sang diện mạo Tối giản; vẫn chọn lại được trong Cài đặt.
 try { if (!localStorage.getItem('bnth.swiss1')) { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (o.skin) { o.skin = 'swiss'; localStorage.setItem(KEY, JSON.stringify(o)); } localStorage.setItem('bnth.swiss1', '1'); } } catch (e) { /* bỏ qua */ }
+// Một lần (2.50): đổi sang diện mạo Kính mờ.
+try { if (!localStorage.getItem('bnth.kinh1')) { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (o.skin) { o.skin = 'kinh'; localStorage.setItem(KEY, JSON.stringify(o)); } localStorage.setItem('bnth.kinh1', '1'); } } catch (e) { /* bỏ qua */ }
 
 export function prefs() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
@@ -31,7 +33,7 @@ export function applyPrefs(p = prefs()) {
   root.dataset.theme = dark ? 'dark' : 'light';
   root.dataset.size = p.size;
   root.dataset.accent = p.accent;
-  root.dataset.skin = p.skin || 'swiss';
+  root.dataset.skin = p.skin || 'kinh';
   const bg = getComputedStyle(root).getPropertyValue('--bg').trim() || (dark ? '#0f141b' : '#f5f6f8');
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.content = bg; });
 }
@@ -123,7 +125,7 @@ export function settingsView() {
     <div class="grid">
       <section class="card settings">
         <h3 class="card-title">${icon('palette')} Diện mạo</h3>
-        <div class="opts">${opt('skin', 'swiss', 'Tối giản')}${opt('skin', 'luoi', 'Lưới điện')}${opt('skin', 'am', 'Sáng ấm')}${opt('skin', 'ios', 'iOS cổ điển')}</div>
+        <div class="opts">${opt('skin', 'kinh', 'Kính mờ')}${opt('skin', 'swiss', 'Tối giản')}${opt('skin', 'luoi', 'Lưới điện')}${opt('skin', 'am', 'Sáng ấm')}${opt('skin', 'ios', 'iOS cổ điển')}</div>
         <h3 class="card-title">${icon('sun')} Giao diện</h3>
         <div class="opts">${opt('theme', 'light', 'Sáng')}${opt('theme', 'dark', 'Tối')}${opt('theme', 'auto', 'Theo máy')}</div>
         <h3 class="card-title">${icon('type')} Cỡ chữ</h3>

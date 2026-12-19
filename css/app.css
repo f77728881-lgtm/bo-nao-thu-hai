@@ -2255,3 +2255,13 @@ html[data-skin="am"] .dl-free { background: color-mix(in srgb, var(--primary) 14
 @media (min-width: 900px) { .update-bar { bottom: 24px; } }
 @keyframes upd-in { from { opacity: 0; transform: translate(-50%, 12px); } }
 .hr-cp-btn { width: 100%; margin: 10px 0 2px; }
+
+/* Nhân sự › Tái cơ cấu, sáp nhập */
+.tcc-wrap { overflow-x: auto; background: var(--card, #fff); border-radius: 12px; margin: 6px 0; }
+.tcc-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tcc-t td, .tcc-t th { padding: 7px 10px; border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tcc-t td:first-child, .tcc-t th:first-child { text-align: left; white-space: normal; }
+.tcc-t td:first-child small { display: block; color: var(--muted, #888); font-size: 12px; }
+.tcc-t th { font-weight: 500; color: var(--muted, #888); font-size: 12px; }
+.tcc-t .tcc-sec td { font-weight: 600; background: var(--bg-2, rgba(0,0,0,.03)); }
+.tcc-pre { max-height: 360px; overflow: auto; }

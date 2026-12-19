@@ -5,7 +5,7 @@ import { openSheet, errorToast, onTyping, toast } from './ui.js';
 
 let q = '', nhom = localStorage.getItem('bnth.qdNhom') || '', caHet = false;
 let ds = null, kq = null, busy = false, loadErr = '';
-let che = localStorage.getItem('bnth.qdChe') || 'tra', bang = null, bangErr = '', loc = 'tat_ca', locMuc = '';
+let che = localStorage.getItem('bnth.qdChe') || 'tra', bang = null, bangErr = '', loc = 'tat_ca', locMuc = '', soat = null;
 const NHOM = ['Lương', 'Nội quy', 'Thỏa ước', 'Công tác cán bộ', 'Chức danh', 'Tổ chức bộ máy', 'Nghỉ phép, nước ngoài'];
 const GOI_Y = ['nghỉ phép năm', 'làm thêm giờ', 'an toàn điện', 'phụ cấp trách nhiệm', 'kỷ luật', 'bổ nhiệm lại', 'nâng bậc lương', 'trợ cấp'];
 
@@ -52,11 +52,54 @@ const DEMO_BANG = { dem: { 'Đang hiệu lực': 2, 'Đã bị thay thế': 1, '
     { k: '800/QĐ-GIA', so: '800/QĐ-GIA', ngay: '2023-09-08', hl: '', ten: 'Quy định giả bản cũ', muc: 'Công ty Điện lực Phú Thọ', trang_thai: 'Đã bị thay thế', thay_the: [], thay_boi: '900/QĐ-GIA', sua_doi: [], sua_cho: '', gc: '', kho: [], vien_dan: '' },
     { k: '700/QĐ-GIA', so: '700/QĐ-GIA', ngay: '', hl: '2026-04-01', ten: 'Phê duyệt mô hình đơn vị giả', muc: 'Đơn vị trực thuộc', trang_thai: 'Cần xác nhận', thay_the: [], thay_boi: '', sua_doi: [], sua_cho: '', gc: 'Ghi chú giả.', kho: [], vien_dan: '' }] };
 
+// Thẻ Sổ tay NLĐ cần soát lại theo văn bản căn cứ + văn bản mới vào kho
+const DEMO_SOAT = { so_the: 3, dem: { the: 1, kho: 1 }, moc_kho: '',
+  the: [{ id: 'GC-gia', tieu_de: 'Thẻ giả: nghỉ phép năm', can_cu: ['800/QĐ-GIA'], ly_do: ['800/QĐ-GIA đã bị thay thế bởi 900/QĐ-GIA'] }],
+  kho_moi: [{ id: 'gia', ten: 'Quy định giả mới', nhom: 'Lương', k: '900/QĐ-GIA', moi: true, ngay: '2026-12-19', the: [] }] };
+
 function loadBang(rerender, force) {
-  if (isDemo()) { bang = DEMO_BANG; return; }
+  if (isDemo()) { bang = DEMO_BANG; soat = DEMO_SOAT; return; }
   if (bang && !force) return;
   if (!bang) bang = { van_ban: [], dem: {}, muc: [], trang_thai: [], loading: true };
   call('qd_bang').then((r) => { bang = r; bangErr = ''; rerender(); }).catch((e) => { bangErr = e.message || String(e); rerender(); });
+  call('qd_soat').then((r) => { soat = r; rerender(); }).catch(() => { soat = null; });
+}
+
+function soatBar() {
+  if (!soat) return '';
+  const { the = 0, kho = 0 } = soat.dem || {};
+  if (!the && !kho) return html`<p class="qdb-ok">✓ ${soat.so_the} thẻ Sổ tay khớp văn bản căn cứ, không có văn bản mới trong kho.</p>`;
+  return html`<button type="button" class="qdb-soat" data-qdb-soat><b>Cần soát</b><span>${the ? html`${the} thẻ Sổ tay` : ''}${the && kho ? ' · ' : ''}${kho ? html`${kho} văn bản mới, đổi nội dung trong kho` : ''}</span><i aria-hidden="true">›</i></button>`;
+}
+
+function openSoat(rerender) {
+  const body = html`<div class="qdb-soat-ds">
+    ${soat.the.length ? html`<h3 class="qdb-g">Thẻ Sổ tay cần soát <small>${soat.the.length}</small></h3>
+      <div class="qdb-soat-list">${soat.the.map((t) => html`<div class="qdb-soat-the">
+        <div class="qdb-h"><b>${t.tieu_de}</b></div>
+        <ul class="qdb-ly">${t.ly_do.map((l) => html`<li>${l}</li>`)}</ul>
+        ${t.can_cu.length ? html`<div class="qdb-gc">Căn cứ: ${t.can_cu.join(', ')}</div>` : ''}
+        <div class="qd-nav"><button type="button" class="btn ghost" data-soat-mo="${t.id}">Mở thẻ</button><button type="button" class="btn" data-soat-xong="${t.id}">Đã soát</button></div>
+      </div>`)}</div>` : ''}
+    ${soat.kho_moi.length ? html`<h3 class="qdb-g">Văn bản mới, đổi nội dung trong kho <small>${soat.kho_moi.length}</small></h3>
+      <ul class="qdb-list">${soat.kho_moi.map((d) => html`<li><button type="button" data-qd-open="${d.id}" data-qd-i="0" data-qd-toc="1">
+        <div class="qdb-h"><b>${d.k && !d.k.startsWith('kho:') ? d.k : (d.so || d.nhom || '')}</b><small>${ngayVn(d.ngay)}</small><span class="qdb-tt ${d.moi ? 'soon' : 'ask'}">${d.moi ? 'Mới' : 'Đổi nội dung'}</span></div>
+        <div class="qdb-ten">${d.ten}</div>
+        <div class="qdb-gc">${d.the.length ? 'Thẻ đang căn cứ: ' + d.the.map((t) => t.tieu_de).join('; ') : 'Chưa có thẻ Sổ tay nào căn cứ vào văn bản này'}</div>
+      </button></li>`)}</ul>
+      <div class="qd-nav"><button type="button" class="btn ghost" data-soat-kho>Đã xem hết văn bản mới</button></div>` : ''}
+    <p class="hint">Nhờ Claude soát: nhắn "soát Sổ tay theo văn bản mới". Sửa xong thẻ thì bấm Đã soát.</p>
+  </div>`;
+  const sh = openSheet(body.__raw, { title: 'Soát Sổ tay theo văn bản' });
+  const root = sh.body;
+  bindOpen(root);
+  const done = async (p) => {
+    if (isDemo()) { toast('Bản thử: không lưu'); return; }
+    try { soat = await call('qd_soat_xong', p); toast('Đã đánh dấu'); sh.close?.(); rerender(); } catch (e) { errorToast(e); }
+  };
+  root.querySelectorAll('[data-soat-mo]').forEach((b) => b.addEventListener('click', () => { sh.close?.(); document.dispatchEvent(new CustomEvent('bnth-open', { detail: 'ghi_chu/' + b.dataset.soatMo })); }));
+  root.querySelectorAll('[data-soat-xong]').forEach((b) => b.addEventListener('click', () => done({ id: b.dataset.soatXong })));
+  root.querySelector('[data-soat-kho]')?.addEventListener('click', () => done({ kho: true }));
 }
 
 function bangView() {
@@ -67,6 +110,7 @@ function bangView() {
   const groups = {};
   rows.forEach((r) => { (groups[r.muc] = groups[r.muc] || []).push(r); });
   return html`<div class="qdb">
+    ${soatBar()}
     <div class="qdb-sum"><span><b>${(d['Đang hiệu lực'] || 0) + (d['Sắp hiệu lực'] || 0)}</b> còn hiệu lực</span><span><b>${(d['Đã bị thay thế'] || 0) + (d['Hết hiệu lực'] || 0)}</b> hết hạn, bị thay thế</span>${d['Cần xác nhận'] ? html`<span class="ask"><b>${d['Cần xác nhận']}</b> cần xác nhận</span>` : ''}</div>
     <div class="qd-chips">${LOC.map(([k, l]) => html`<button type="button" class="${loc === k ? 'on' : ''}" data-qdb-loc="${k}">${l}</button>`)}</div>
     <div class="qd-chips"><button type="button" class="${!locMuc ? 'on' : ''}" data-qdb-muc="">Mọi nhóm</button>${(bang.muc || []).map((m) => html`<button type="button" class="${locMuc === m ? 'on' : ''}" data-qdb-muc="${m}">${m}</button>`)}</div>
@@ -169,6 +213,7 @@ export function bindQd(main, rerender) {
   main.querySelectorAll('[data-qdb-loc]').forEach((b) => b.addEventListener('click', () => { loc = b.dataset.qdbLoc; rerender(); }));
   main.querySelectorAll('[data-qdb-muc]').forEach((b) => b.addEventListener('click', () => { locMuc = b.dataset.qdbMuc; rerender(); }));
   main.querySelector('[data-qdb-them]')?.addEventListener('click', () => openRow(null, rerender));
+  main.querySelector('[data-qdb-soat]')?.addEventListener('click', () => openSoat(rerender));
   main.querySelectorAll('[data-qdb-k]').forEach((b) => b.addEventListener('click', () => openRow(bang.van_ban.find((r) => r.k === b.dataset.qdbK), rerender)));
   const qi = main.querySelector('[data-qd-q]');
   if (qi) onTyping(qi, (val) => { q = val; search(main); }, 350);

@@ -2279,6 +2279,15 @@ html[data-skin="am"] .dl-free { background: color-mix(in srgb, var(--primary) 14
 .qdb-rel b { color: var(--text); font-weight: 600; }
 .qdb-rel .kho { color: var(--primary); }
 .qdb-gc { font-size: .78rem; color: var(--muted); font-style: italic; margin-top: 2px; }
+.qdb-soat { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; margin: 6px 0 8px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-radius: var(--radius); background: var(--warn-bg); color: var(--text); font: inherit; cursor: pointer; }
+.qdb-soat b { color: var(--warn); white-space: nowrap; }
+.qdb-soat span { flex: 1; font-size: .875rem; }
+.qdb-soat i { font-style: normal; color: var(--muted); font-size: 1.2rem; }
+.qdb-ok { font-size: .8rem; color: var(--green); margin: 4px 0; }
+.qdb-soat-the { padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.qdb-soat-the .qd-nav { display: flex; gap: 8px; margin-top: 8px; }
+.qdb-ly { margin: 4px 0 2px; padding-left: 18px; font-size: .85rem; color: var(--warn); }
+.qdb-ly li { margin: 2px 0; }
 .qdb-form .field { display: block; margin-bottom: 10px; }
 .qdb-form .field span { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 3px; }
 .qdb-form input, .qdb-form textarea, .qdb-form select { width: 100%; box-sizing: border-box; }

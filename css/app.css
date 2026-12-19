@@ -2266,3 +2266,15 @@ html[data-skin="am"] .dl-free { background: color-mix(in srgb, var(--primary) 14
 .tcc-t .tcc-sec td { font-weight: 600; background: var(--bg-2, rgba(0,0,0,.03)); }
 .tcc-pre { max-height: 360px; overflow: auto; }
 .tcc-chot { font: inherit; font-variant-numeric: tabular-nums; text-decoration: underline dotted; }
+.tcc-h { display: flex; justify-content: space-between; gap: 8px; width: 100%; }
+.tcc-hn { white-space: nowrap; font-size: 13px; color: var(--muted, #888); }
+.tcc-hn .warn { color: #c0392b; }
+.tcc-ng { list-style: none; margin: 0; padding: 4px 12px 8px 20px; }
+.tcc-ng li { display: flex; gap: 10px; align-items: baseline; padding: 4px 0; border-bottom: 1px dashed var(--line, rgba(0,0,0,.08)); }
+.tcc-ng li > span { flex: 1; }
+.tcc-ng small { color: var(--muted, #888); display: block; }
+.link.danger { color: #c0392b; }
+.tcc-ly li { padding: 8px 12px; }
+.tcc-ly-r { display: flex; gap: 6px; margin-top: 6px; }
+.tcc-ly-r input { flex: 1; min-width: 0; }
+.tcc-all summary { cursor: pointer; padding: 6px 0; color: var(--muted, #888); }

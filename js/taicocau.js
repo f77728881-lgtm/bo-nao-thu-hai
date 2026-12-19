@@ -6,14 +6,14 @@ import { toast, errorToast } from './ui.js';
 import { mocPanel, bindMoc } from './danhba_hrms.js';
 
 const KEY = 'bnth.nstcc';
-let d = null, loading = false, lastLoad = 0, nhom = 'A';
+let d = null, gg = null, loading = false, lastLoad = 0, nhom = 'A', moHang = '';
 try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; }
 
 async function load(rerender, force) {
   if (isDemo() || loading || (!force && d && Date.now() - lastLoad < 60e3)) return;
   loading = true;
   try {
-    d = await call('ns_tai_co_cau', {});
+    [d, gg] = await Promise.all([call('ns_tai_co_cau', {}), call('ns_tcc_goc', {})]);
     lastLoad = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* đầy bộ nhớ */ }
     rerender?.();
@@ -49,7 +49,7 @@ export function tccView(rerender) {
       <tbody><tr class="tcc-sec"><td colspan="4">Bảng 01 · Số đầu mối</td></tr>${head}
       ${b.dau_moi.map((x) => html`<tr><td>${DM[x.k]}</td><td>${n(x.moc)}</td><td>${n(x.nay)}</td><td>${pm(x.hieu)}</td></tr>`)}
       <tr class="tcc-sec"><td colspan="4">Số lượng cấp phó</td></tr>${head}
-      ${b.cap_pho.map((x) => html`<tr><td>${x.ten}${x.moc_dem !== null && x.moc_dem !== undefined ? html`<small>01/7/2025 chốt theo ${x.moc_nguon || 'số nhập tay'} (DS bàn giao đếm được ${x.moc_dem})</small>` : ''}${x.so_rong !== null ? html`<small>theo QĐ: ${pm(x.so_rong)} (+${x.so_tang}/−${x.so_giam})</small>` : ''}</td><td><button class="link tcc-chot" data-tcc-chot="${x.k}" title="Chốt số tại 01/7/2025">${n(x.moc)}</button></td><td>${n(x.nay)}</td><td><b>${pm(x.hieu)}</b></td></tr>`)}
+      ${b.cap_pho.map((x) => html`<tr><td>${x.ten}${x.moc_dem !== null && x.moc_dem !== undefined ? html`<small>01/7/2025 chốt theo ${x.moc_nguon || 'số nhập tay'} (DS bàn giao đếm được ${x.moc_dem})</small>` : ''}${x.so_rong !== null ? html`<small>${x.goc ? 'giải trình' : 'theo QĐ'}: ${pm(x.so_rong)} (+${x.so_tang}/−${x.so_giam})${x.goc ? ' ✓ khớp' : ''}</small>` : ''}</td><td>${x.goc ? n(x.moc) : html`<button class="link tcc-chot" data-tcc-chot="${x.k}" title="Chốt số tại 01/7/2025">${n(x.moc)}</button>`}</td><td>${n(x.nay)}</td><td><b>${pm(x.hieu)}</b></td></tr>`)}
       <tr class="tcc-sec"><td colspan="4">Lao động (người)</td></tr>${head}
       <tr><td>Tổng số</td><td>${n(b.lao_dong.moc)}</td><td>${n(b.lao_dong.nay)}</td><td><b>${pm(b.lao_dong.hieu)}</b></td></tr>
       <tr><td>Trong đó khối cơ quan Công ty</td><td>${n(b.lao_dong.co_quan_moc)}</td><td>${n(b.lao_dong.co_quan_nay)}</td><td>${pm(b.lao_dong.co_quan_nay - b.lao_dong.co_quan_moc)}</td></tr>
@@ -69,15 +69,49 @@ export function tccView(rerender) {
       ${Object.keys(t.theo_ky || {}).map((k) => html`<li><span><small>${k}</small></span><small>tuyển ${t.theo_ky[k].tuyen_moi} · điều chuyển ${t.theo_ky[k].dieu_chuyen_noi_bo} · bổ nhiệm mới ${t.theo_ky[k].bo_nhiem_moi}</small></li>`)}
     </ul>
 
-    <h4 class="ios-g">Giải trình biến động cấp phó</h4>
-    <div class="hr-chips">${['A', 'B', 'C'].map((k) => html`<button class="chip ${nhom === k ? 'on' : ''}" data-tcc-nhom="${k}">${bd.nhom[k].ten} ${pm(bd.nhom[k].rong)}</button>`)}</div>
-    <p class="hr-src">Mỗi dòng: ±SL | hình thức | vị trí cũ → mới | đơn vị nguồn/đích | thời điểm. Tăng ${g.tang}, giảm ${g.giam}${g.luan_chuyen ? ', luân chuyển ' + g.luan_chuyen : ''}.</p>
-    ${g.dong_van_ban.length ? html`<pre class="bc-text tcc-pre">${g.dong_van_ban.join('\n')}</pre>` : html`<p class="empty">Không có biến động.</p>`}
-    <div class="hr-tools"><button class="btn" data-tcc-chep="nhom">⧉ Chép nhóm này</button><button class="btn btn-primary" data-tcc-chep="all">⧉ Chép cả báo cáo</button></div>
+    ${gocView()}
 
     ${mocPanel(rerender)}
     <div class="hr-tools"><button class="btn btn-ghost" data-tcc-reload ${loading ? 'disabled' : ''}>↻ Tính lại</button></div>`;
 }
+
+const NH = { pgd: 'PGĐ Công ty', A: 'Khối giúp việc', B: 'Phó Trưởng đơn vị', C: 'Phó Phòng/Tổ/Đội' };
+const NGUON = { qd: '', tay: '✍︎ ', suy_ra: '≈ ' };
+function gocView() {
+  if (!gg) return '';
+  const gt = gg.giai_trinh, goc = gg.goc;
+  if (!goc) return html`<h4 class="ios-g">Danh sách gốc cấp phó 01/7/2025</h4>
+    <p class="hr-src">Chưa lập. Lập từ danh sách bàn giao: trưởng phòng cũ sau hợp nhất là phó, kế toán trưởng là cấp phó, bỏ người điều chuyển đi ngay khi hợp nhất. Sau đó anh rà theo Biểu 05 rồi chốt.</p>
+    <div class="hr-tools"><button class="btn btn-primary" data-tcc-lap>Lập danh sách gốc</button></div>`;
+  const lech = gt.hang.filter((h) => h.b05 !== undefined && h.b05 !== null && h.b05 !== h.goc);
+  const khongB05 = gt.hang.filter((h) => (h.b05 === undefined || h.b05 === null) && h.goc > 0);
+  const ds = goc.ds, g = gt.nhom[nhom];
+  const nguoi = (h) => ds.filter((x) => x.g === h.g && x.o === h.o);
+  const hangRow = (h) => html`<li><button class="ios-row tcc-h ${moHang === h.g + '|' + h.o ? 'on' : ''}" data-tcc-hang="${h.g}|${h.o}">
+      <span class="ios-t">${NH[h.g]} · ${h.o}</span><span class="tcc-hn">Biểu 05 <b>${h.b05 ?? '—'}</b> · gốc <b class="${h.b05 !== undefined && h.b05 !== h.goc ? 'warn' : ''}">${h.goc}</b></span></button>
+    ${moHang === h.g + '|' + h.o ? html`<ul class="tcc-ng">${nguoi(h).map((x) => html`<li><span>${x.t}${x.ns ? ' - ' + x.ns : ''} <small>${x.cd}${x.ghi ? ' · ' + x.ghi : ''}</small></span>
+        <button class="link" data-tcc-doi="${x.k}">Đổi</button><button class="link danger" data-tcc-xoa="${x.k}">Bỏ</button></li>`)}
+      <li><button class="link" data-tcc-them="${h.g}|${h.o}">+ Thêm người vào ${h.o}</button></li></ul>` : ''}</li>`;
+  return html`
+    <h4 class="ios-g">Danh sách gốc cấp phó 01/7/2025 ${goc.chot_luc ? html`<small>· đã chốt ${fmtD(goc.chot_luc)}</small>` : html`<small>· chưa chốt</small>`}</h4>
+    <ul class="ios-list hr-kv">${['pgd', 'A', 'B', 'C'].map((k) => { const m = gt.nhom[k]; return html`<li><span>${NH[k]}</span><b>${m.goc} → ${m.nay}</b><small>+${m.tang} / −${m.giam} ${m.khop ? '✓' : '✗'}</small></li>`; })}</ul>
+    ${lech.length || khongB05.length ? html`<h5 class="hr-sub">Lệch với Biểu 05: ${lech.length + khongB05.length} nơi — chạm để xem người, Bỏ / Đổi / Thêm cho khớp</h5>
+      <ul class="ios-list">${lech.concat(khongB05).map(hangRow)}</ul>` : html`<p class="hr-src">✓ Khớp Biểu 05 ở mọi phòng, đơn vị.</p>`}
+    <details class="tcc-all"><summary>Xem cả danh sách gốc theo nơi (${ds.length} người)</summary><ul class="ios-list">${gt.hang.filter((h) => h.goc > 0 || h.b05).map(hangRow)}</ul></details>
+
+    <h4 class="ios-g">Cần anh xác nhận lý do <small>(${gt.chua_ro.length})</small></h4>
+    ${gt.chua_ro.length ? html`<p class="hr-src">Không tìm thấy quyết định trong tệp biến động 2025, 2026. Gợi ý (≈) suy ra từ chức danh hiện nay — sửa nếu cần rồi Lưu.</p>
+      <ul class="ios-list tcc-ly">${gt.chua_ro.map((x) => html`<li><div><b>${x.ten}${x.ns ? ' - ' + x.ns : ''}</b> <small>${NH[x.nhom]}</small><div class="hr-qd-m">${x.cu} → ${x.moi}</div>
+        <div class="tcc-ly-r"><input value="${x.ly}" placeholder="Lý do, số QĐ, ngày…" data-tcc-ly-in="${x.k}"><button class="btn" data-tcc-ly="${x.k}">Lưu</button></div></div></li>`)}</ul>` : html`<p class="hr-src">✓ Mọi biến động đều có lý do.</p>`}
+
+    <h4 class="ios-g">Giải trình biến động cấp phó <small>(${dmy(gt.ngay)} → ${dmy(gt.nay_ngay)})</small></h4>
+    <div class="hr-chips">${['pgd', 'A', 'B', 'C'].map((k) => html`<button class="chip ${nhom === k ? 'on' : ''}" data-tcc-nhom="${k}">${NH[k]} ${pm(gt.nhom[k].nay - gt.nhom[k].goc)}</button>`)}</div>
+    <p class="hr-src">${g.ten}: ${g.goc} + ${g.tang} − ${g.giam} = ${g.nay} ${g.khop ? '✓' : '✗'}. Mỗi dòng: ±1 | lý do (QĐ) | vị trí cũ → mới | họ tên. ≈ suy ra, ✍︎ anh điền.</p>
+    ${g.dong.length ? html`<pre class="bc-text tcc-pre">${g.dong.map((x) => (x.dau > 0 ? '+1' : '-1') + ' | ' + NGUON[x.nguon || 'qd'] + (x.ly || 'CHƯA RÕ LÝ DO') + ' | ' + x.cu + ' → ' + x.moi + ' | ' + x.ten + (x.ns ? ' (' + x.ns + ')' : '')).join('\n')}</pre>` : html`<p class="empty">Không có biến động.</p>`}
+    <div class="hr-tools"><button class="btn" data-tcc-chep="nhom">⧉ Chép nhóm này</button><button class="btn" data-tcc-chep="all">⧉ Chép cả 4 nhóm</button>
+      <button class="btn ${goc.chot_luc ? '' : 'btn-primary'}" data-tcc-chot-goc="${goc.chot_luc ? '0' : '1'}">${goc.chot_luc ? 'Bỏ chốt' : '✓ Chốt danh sách gốc'}</button></div>`;
+}
+const fmtD = (iso) => dmy(String(iso).slice(0, 10));
 
 async function chep(text, what) {
   try { await navigator.clipboard.writeText(text); toast('Đã chép ' + what, { kind: 'ok' }); } catch (e) { errorToast(e); }
@@ -88,10 +122,31 @@ export function bindTcc(main, rerender) {
   main.querySelectorAll('[data-tcc-nhom]').forEach((b) => b.addEventListener('click', () => { nhom = b.dataset.tccNhom; rerender(); }));
   main.querySelectorAll('[data-tcc-dan]').forEach((b) => b.addEventListener('click', () => { if (d) chep(dongDan(d.bang)[b.dataset.tccDan], 'dòng số — dán vào cột C của dòng CTĐL Phú Thọ'); }));
   main.querySelectorAll('[data-tcc-chep]').forEach((b) => b.addEventListener('click', () => {
-    if (!d) return;
-    const g = d.bien_dong.nhom[nhom];
-    chep(b.dataset.tccChep === 'all' ? d.bien_dong.van_ban : g.ten + ': ' + pm(g.rong) + '\n' + g.dong_van_ban.join('\n'), b.dataset.tccChep === 'all' ? 'báo cáo' : 'nhóm ' + g.ten);
+    const gt = gg?.giai_trinh; if (!gt) return;
+    const one = (k) => { const m = gt.nhom[k]; return m.ten + ': ' + m.goc + ' → ' + m.nay + ' (' + pm(m.nay - m.goc) + ')\n' + m.dong_van_ban.join('\n'); };
+    chep(b.dataset.tccChep === 'all' ? ['pgd', 'A', 'B', 'C'].map(one).join('\n\n') : one(nhom), b.dataset.tccChep === 'all' ? 'giải trình 4 nhóm' : 'nhóm ' + gt.nhom[nhom].ten);
   }));
+  const goi = async (p, ok) => { try { await call('ns_tcc_goc', p); if (ok) toast(ok, { kind: 'ok' }); lastLoad = 0; await load(rerender, true); } catch (e) { errorToast(e); } };
+  main.querySelector('[data-tcc-lap]')?.addEventListener('click', () => goi({ lap: true }, 'Đã lập danh sách gốc'));
+  main.querySelectorAll('[data-tcc-hang]').forEach((b) => b.addEventListener('click', () => { moHang = moHang === b.dataset.tccHang ? '' : b.dataset.tccHang; rerender(); }));
+  main.querySelectorAll('[data-tcc-xoa]').forEach((b) => b.addEventListener('click', () => { if (confirm('Bỏ người này khỏi danh sách gốc 01/7/2025?')) goi({ sua: { k: b.dataset.tccXoa, xoa: true } }, 'Đã bỏ'); }));
+  main.querySelectorAll('[data-tcc-doi]').forEach((b) => b.addEventListener('click', () => {
+    const x = gg.goc.ds.find((r) => r.k === b.dataset.tccDoi); if (!x) return;
+    const g = prompt('Nhóm: pgd (PGĐ Công ty), A (khối giúp việc), B (Phó Trưởng đơn vị), C (Phó Phòng/Tổ/Đội)', x.g); if (g === null) return;
+    const o = prompt('Phòng / đơn vị (đúng tên dòng Biểu 05):', x.o); if (o === null) return;
+    goi({ sua: { k: x.k, g: g.trim(), o: o.trim() } }, 'Đã sửa');
+  }));
+  main.querySelectorAll('[data-tcc-them]').forEach((b) => b.addEventListener('click', () => {
+    const [g, o] = b.dataset.tccThem.split('|');
+    const t = prompt(`Thêm vào ${o} — họ tên (có thể kèm " - năm sinh"):`); if (!t) return;
+    const m = /^(.*?)\s*-\s*(\d{4})$/.exec(t.trim());
+    goi({ sua: { them: { t: m ? m[1] : t.trim(), ns: m ? m[2] : '', g, o } } }, 'Đã thêm');
+  }));
+  main.querySelectorAll('[data-tcc-ly]').forEach((b) => b.addEventListener('click', () => {
+    const v = main.querySelector(`[data-tcc-ly-in="${CSS.escape(b.dataset.tccLy)}"]`)?.value || '';
+    goi({ ly_do: { k: b.dataset.tccLy, ly: v } }, 'Đã lưu lý do');
+  }));
+  main.querySelector('[data-tcc-chot-goc]')?.addEventListener('click', (e) => goi({ sua: { chot: e.currentTarget.dataset.tccChotGoc === '1' } }, e.currentTarget.dataset.tccChotGoc === '1' ? 'Đã chốt danh sách gốc' : 'Đã bỏ chốt'));
   main.querySelectorAll('[data-tcc-chot]').forEach((b) => b.addEventListener('click', async () => {
     const x = d?.bang.cap_pho.find((r) => r.k === b.dataset.tccChot); if (!x) return;
     const so = prompt(`${x.ten} tại 01/7/2025 (để trống = đếm theo danh sách bàn giao):`, x.moc_dem !== null && x.moc_dem !== undefined ? x.moc : '');

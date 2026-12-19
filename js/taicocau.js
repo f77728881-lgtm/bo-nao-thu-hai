@@ -23,7 +23,7 @@ async function load(rerender, force) {
 const dmy = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '…');
 const n = (v) => (v === null || v === undefined ? '—' : String(v));
 const pm = (v) => (v === null || v === undefined ? '—' : v > 0 ? '+' + v : String(v));
-const DM = { phong: 'Phòng chuyên môn khối giúp việc', don_vi: 'Đơn vị trực thuộc (Điện lực, XN, TT, Ban QLDA, Hotline)', phong_to_doi: 'Phòng/Tổ/Đội thuộc đơn vị trực thuộc' };
+const DM = { phong: 'Khối giúp việc (phòng chuyên môn, Ban QLDA chuyên trách)', don_vi: 'Đơn vị trực thuộc (Điện lực, XN, TT, Hotline)', phong_to_doi: 'Phòng/Tổ/Đội thuộc đơn vị trực thuộc' };
 const tsv = (a) => a.map((v) => (v === null || v === undefined ? '' : v)).join('\t');
 
 /** Dòng dán thẳng vào biểu Excel của Tổng công ty (cột C trở đi của dòng CTĐL Phú Thọ). */
@@ -59,7 +59,7 @@ export function tccView(rerender) {
       <button class="btn" data-tcc-dan="dau_moi">⧉ Dòng đầu mối</button>
       <button class="btn" data-tcc-dan="lao_dong">⧉ Dòng lao động</button>
     </div>
-    <p class="hr-src">Đếm thẳng theo chức danh: cột ${dmy(d.moc_ngay)} từ danh sách bàn giao khi hợp nhất (phòng của 3 công ty cũ tính riêng; danh sách này không ghi phòng/tổ/đội của đơn vị nên để trống), cột ${dmy(d.nay_ngay)} từ bản HRMS mới nhất. "Theo QĐ" là cộng dồn quyết định trong sổ bên dưới — lệch với ± khi đổi tên chức danh theo mô hình mới (vd. Đội phó Đội QLĐLKV → Phó Trưởng Điện lực) mà không có quyết định riêng. Nút ⧉ chép một dòng số (cách nhau bằng Tab) để dán vào ô cột C của dòng CTĐL Phú Thọ trong biểu.</p>
+    <p class="hr-src">Đếm thẳng theo chức danh: cột ${dmy(d.moc_ngay)} từ danh sách bàn giao khi hợp nhất (phòng của 3 công ty cũ tính riêng; danh sách này không ghi phòng/tổ/đội của đơn vị nên để trống${d.moc_di_ngay ? `; cấp phó không tính ${d.moc_di_ngay} người điều chuyển đi ngay khi hợp nhất` : ''}), cột ${dmy(d.nay_ngay)} từ bản HRMS mới nhất. "Theo QĐ" là cộng dồn quyết định trong sổ bên dưới — lệch với ± khi đổi tên chức danh theo mô hình mới (vd. Đội phó Đội QLĐLKV → Phó Trưởng Điện lực) mà không có quyết định riêng. Phó trưởng Ban QLDA chuyên trách tính vào khối giúp việc theo mẫu. Nút ⧉ chép một dòng số (cách nhau bằng Tab) để dán vào ô cột C của dòng CTĐL Phú Thọ trong biểu.</p>
 
     <h4 class="ios-g">Người tăng từ ${dmy(bd.tu_ngay)}</h4>
     <ul class="ios-list hr-kv">

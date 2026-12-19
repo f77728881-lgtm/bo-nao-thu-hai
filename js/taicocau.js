@@ -76,7 +76,7 @@ export function tccView(rerender) {
 }
 
 const NH = { pgd: 'PGĐ Công ty', A: 'Khối giúp việc', B: 'Phó Trưởng đơn vị', C: 'Phó Phòng/Tổ/Đội' };
-const NGUON = { qd: '', tay: '✍︎ ', suy_ra: '≈ ' };
+const NGUON = { qd: '', tay: '✍︎ ', suy_ra: '≈ ', quy_uoc: '' };
 function gocView() {
   if (!gg) return '';
   const gt = gg.giai_trinh, goc = gg.goc;

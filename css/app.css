@@ -2265,3 +2265,4 @@ html[data-skin="am"] .dl-free { background: color-mix(in srgb, var(--primary) 14
 .tcc-t th { font-weight: 500; color: var(--muted, #888); font-size: 12px; }
 .tcc-t .tcc-sec td { font-weight: 600; background: var(--bg-2, rgba(0,0,0,.03)); }
 .tcc-pre { max-height: 360px; overflow: auto; }
+.tcc-chot { font: inherit; font-variant-numeric: tabular-nums; text-decoration: underline dotted; }

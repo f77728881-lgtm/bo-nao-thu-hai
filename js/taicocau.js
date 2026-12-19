@@ -49,7 +49,7 @@ export function tccView(rerender) {
       <tbody><tr class="tcc-sec"><td colspan="4">Bảng 01 · Số đầu mối</td></tr>${head}
       ${b.dau_moi.map((x) => html`<tr><td>${DM[x.k]}</td><td>${n(x.moc)}</td><td>${n(x.nay)}</td><td>${pm(x.hieu)}</td></tr>`)}
       <tr class="tcc-sec"><td colspan="4">Số lượng cấp phó</td></tr>${head}
-      ${b.cap_pho.map((x) => html`<tr><td>${x.ten}${x.so_rong !== null ? html`<small>theo QĐ: ${pm(x.so_rong)} (+${x.so_tang}/−${x.so_giam})</small>` : ''}</td><td>${n(x.moc)}</td><td>${n(x.nay)}</td><td><b>${pm(x.hieu)}</b></td></tr>`)}
+      ${b.cap_pho.map((x) => html`<tr><td>${x.ten}${x.moc_dem !== null && x.moc_dem !== undefined ? html`<small>01/7/2025 chốt theo ${x.moc_nguon || 'số nhập tay'} (DS bàn giao đếm được ${x.moc_dem})</small>` : ''}${x.so_rong !== null ? html`<small>theo QĐ: ${pm(x.so_rong)} (+${x.so_tang}/−${x.so_giam})</small>` : ''}</td><td><button class="link tcc-chot" data-tcc-chot="${x.k}" title="Chốt số tại 01/7/2025">${n(x.moc)}</button></td><td>${n(x.nay)}</td><td><b>${pm(x.hieu)}</b></td></tr>`)}
       <tr class="tcc-sec"><td colspan="4">Lao động (người)</td></tr>${head}
       <tr><td>Tổng số</td><td>${n(b.lao_dong.moc)}</td><td>${n(b.lao_dong.nay)}</td><td><b>${pm(b.lao_dong.hieu)}</b></td></tr>
       <tr><td>Trong đó khối cơ quan Công ty</td><td>${n(b.lao_dong.co_quan_moc)}</td><td>${n(b.lao_dong.co_quan_nay)}</td><td>${pm(b.lao_dong.co_quan_nay - b.lao_dong.co_quan_moc)}</td></tr>
@@ -91,6 +91,14 @@ export function bindTcc(main, rerender) {
     if (!d) return;
     const g = d.bien_dong.nhom[nhom];
     chep(b.dataset.tccChep === 'all' ? d.bien_dong.van_ban : g.ten + ': ' + pm(g.rong) + '\n' + g.dong_van_ban.join('\n'), b.dataset.tccChep === 'all' ? 'báo cáo' : 'nhóm ' + g.ten);
+  }));
+  main.querySelectorAll('[data-tcc-chot]').forEach((b) => b.addEventListener('click', async () => {
+    const x = d?.bang.cap_pho.find((r) => r.k === b.dataset.tccChot); if (!x) return;
+    const so = prompt(`${x.ten} tại 01/7/2025 (để trống = đếm theo danh sách bàn giao):`, x.moc_dem !== null && x.moc_dem !== undefined ? x.moc : '');
+    if (so === null) return;
+    const nguon = so.trim() ? prompt('Nguồn số chốt (vd. Biểu 05):', x.moc_nguon || '') : '';
+    if (nguon === null) return;
+    try { await call('ns_tcc_chot', { k: x.k, so: so.trim(), nguon }); toast('Đã lưu', { kind: 'ok' }); lastLoad = 0; await load(rerender, true); } catch (e) { errorToast(e); }
   }));
   main.querySelector('[data-tcc-reload]')?.addEventListener('click', () => { lastLoad = 0; load(rerender, true); rerender(); });
 }

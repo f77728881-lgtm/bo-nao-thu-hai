@@ -120,11 +120,12 @@ function gtView() {
   const LO = { tuyen_moi: 'Tuyển mới/tiếp nhận', tu_truc_tiep: 'Từ LĐ trực tiếp', khac: 'Khác', nghi: 'Nghỉ hưu/thôi việc/chấm dứt', sang_truc_tiep: 'Sang LĐ trực tiếp' };
   const ds = gtMo === 'tang' ? g.ds_tang : gtMo === 'giam' ? g.ds_giam : [];
   return html`
-    <h4 class="ios-g">Lao động gián tiếp (BGĐ + 12 phòng) ${g.chot_luc ? html`<small>· mốc đã chốt ${fmtD(g.chot_luc)}</small>` : html`<small>· mốc chưa chốt</small>`}</h4>
+    <h4 class="ios-g">Lao động gián tiếp (BGĐ, 12 phòng, Đảng ủy, Công đoàn) ${g.chot_luc ? html`<small>· mốc đã chốt ${fmtD(g.chot_luc)}</small>` : html`<small>· mốc chưa chốt</small>`}</h4>
     <div class="tcc-wrap"><table class="tcc-t"><tbody>
       <tr><th></th><th>${dmy(g.ngay)}</th><th>${dmy(g.nay_ngay)}</th><th>±</th></tr>
       <tr><td>Tổng số (gồm BGĐ)</td><td>${g.goc}</td><td>${g.nay}</td><td><b>${pm(g.hieu)}</b></td></tr>
       <tr><td><small>Không tính BGĐ</small></td><td>${g.khong_bgd.goc}</td><td>${g.khong_bgd.nay}</td><td>${pm(g.khong_bgd.nay - g.khong_bgd.goc)}</td></tr>
+      <tr><td>ĐBLĐ ${g.dbld ? g.dbld.nam : ''} gián tiếp (không gồm BGĐ)${g.dbld?.qd ? html`<small>QĐ ${g.dbld.qd}${g.dbld.ngay ? ' ngày ' + dmy(g.dbld.ngay) : ''}</small>` : ''}</td><td colspan="2"><button class="link" data-tcc-dbld>${g.dbld ? g.dbld.gian_tiep : 'Nhập định biên'}</button></td><td>${g.so_dbld === null ? '' : html`<b>${pm(g.so_dbld)}</b>`}</td></tr>
       <tr class="tcc-sec"><td colspan="4">Tăng ${g.tang.tong}: tuyển mới/tiếp nhận ${g.tang.tuyen_moi} · từ LĐ trực tiếp ${g.tang.tu_truc_tiep} · khác ${g.tang.khac}</td></tr>
       <tr class="tcc-sec"><td colspan="4">Giảm ${g.giam.tong}: nghỉ hưu/thôi việc/chấm dứt ${g.giam.nghi} · sang LĐ trực tiếp ${g.giam.sang_truc_tiep} · khác ${g.giam.khac}</td></tr>
       ${g.phong.map((x) => html`<tr><td><small>${x.o}</small></td><td>${x.goc}</td><td>${x.nay}</td><td>${pm(x.nay - x.goc)}</td></tr>`)}
@@ -134,7 +135,7 @@ function gtView() {
     ${ds.length ? html`<pre class="bc-text tcc-pre">${ds.map((x) => (gtMo === 'tang' ? '+1' : '-1') + ' | ' + LO[x.loai] + ' | ' + (x.ly || 'CHƯA RÕ LÝ DO') + ' | ' + x.cu + ' → ' + x.moi + ' | ' + x.ten + (x.ns ? ' (' + x.ns + ')' : '')).join('\n')}</pre>` : ''}
     <div class="hr-tools"><button class="btn" data-tcc-gt-dan>⧉ Dòng số (cột C → P)</button><button class="btn" data-tcc-gt-chep>⧉ Chép giải trình từng người</button>
       <button class="btn ${g.chot_luc ? '' : 'btn-primary'}" data-tcc-gt-chot="${g.chot_luc ? '0' : '1'}">${g.chot_luc ? 'Bỏ chốt mốc' : '✓ Chốt mốc 01/7/2025'}</button></div>
-    <p class="hr-src">Dòng số dán vào cột C của dòng CTĐL Phú Thọ, sheet "SL lao dong gian tiep": ĐBLĐ để trống, anh tự điền; cột G (so với ĐBLĐ) tự tính khi có ĐBLĐ.</p>`;
+    <p class="hr-src">Dòng số dán vào cột C của dòng CTĐL Phú Thọ, sheet "SL lao dong gian tiep". Cột G = lao động gián tiếp hiện nay không tính BGĐ − ĐBLĐ gián tiếp của năm. Định biên giao lại hằng năm: chạm số định biên để nhập năm mới theo quyết định giao.</p>`;
 }
 
 async function chep(text, what) {
@@ -173,7 +174,17 @@ export function bindTcc(main, rerender) {
   main.querySelectorAll('[data-tcc-gt]').forEach((b) => b.addEventListener('click', () => { gtMo = gtMo === b.dataset.tccGt ? '' : b.dataset.tccGt; rerender(); }));
   main.querySelector('[data-tcc-gt-dan]')?.addEventListener('click', () => {
     const g = gg?.gian_tiep; if (!g) return;
-    chep(tsv(['', g.goc, g.nay, g.hieu, '', g.tang.tong, g.tang.tuyen_moi, g.tang.tu_truc_tiep, g.tang.khac, g.giam.tong, g.giam.nghi, g.giam.sang_truc_tiep, g.giam.khac, g.tom_tat]), 'dòng lao động gián tiếp — dán vào cột C');
+    chep(tsv([g.dbld ? g.dbld.gian_tiep : '', g.goc, g.nay, g.hieu, g.so_dbld ?? '', g.tang.tong, g.tang.tuyen_moi, g.tang.tu_truc_tiep, g.tang.khac, g.giam.tong, g.giam.nghi, g.giam.sang_truc_tiep, g.giam.khac, g.tom_tat]), 'dòng lao động gián tiếp — dán vào cột C');
+  });
+  main.querySelector('[data-tcc-dbld]')?.addEventListener('click', () => {
+    const c = gg?.gian_tiep?.dbld || {}, y = String(gg?.gian_tiep?.nay_ngay || new Date().toISOString()).slice(0, 4);
+    const nam = prompt('Năm định biên:', c.nam || y); if (!nam) return;
+    const gt = prompt(`ĐBLĐ ${nam} — LĐ quản lý gián tiếp (người; để trống = xóa năm này):`, c.nam === nam ? c.gian_tiep : ''); if (gt === null) return;
+    if (!gt.trim()) { if (confirm('Xóa định biên năm ' + nam + '?')) goi({ dinh_bien: { nam, xoa: true } }, 'Đã xóa'); return; }
+    const tong = prompt('Tổng ĐBLĐ SXKD điện và DV phụ trợ (không bắt buộc):', c.nam === nam ? c.tong ?? '' : ''); if (tong === null) return;
+    const qd = prompt('Số quyết định giao (vd. 1340/QĐ-EVNNPC):', c.nam === nam ? c.qd || '' : ''); if (qd === null) return;
+    const ngay = prompt('Ngày quyết định (YYYY-MM-DD):', c.nam === nam ? c.ngay || '' : ''); if (ngay === null) return;
+    goi({ dinh_bien: { nam, gian_tiep: gt.trim(), tong: tong.trim(), qd: qd.trim(), ngay: ngay.trim(), sxkd_khac: c.nam === nam ? c.sxkd_khac : '', dv: c.nam === nam ? c.dv : '', qlda: c.nam === nam ? c.qlda : '' } }, 'Đã lưu định biên ' + nam);
   });
   main.querySelector('[data-tcc-gt-chep]')?.addEventListener('click', () => { const g = gg?.gian_tiep; if (g) chep(g.van_ban, 'giải trình lao động gián tiếp'); });
   main.querySelector('[data-tcc-gt-chot]')?.addEventListener('click', (e) => goi({ gt_chot: e.currentTarget.dataset.tccGtChot === '1' }, e.currentTarget.dataset.tccGtChot === '1' ? 'Đã chốt mốc lao động gián tiếp' : 'Đã bỏ chốt'));

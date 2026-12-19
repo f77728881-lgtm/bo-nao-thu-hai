@@ -5,6 +5,7 @@ import { openSheet, errorToast, onTyping, toast } from './ui.js';
 
 let q = '', nhom = localStorage.getItem('bnth.qdNhom') || '', caHet = false;
 let ds = null, kq = null, busy = false, loadErr = '';
+let che = localStorage.getItem('bnth.qdChe') || 'tra', bang = null, bangErr = '', loc = 'tat_ca', locMuc = '';
 const NHOM = ['Lương', 'Nội quy', 'Thỏa ước', 'Công tác cán bộ', 'Chức danh', 'Tổ chức bộ máy', 'Nghỉ phép, nước ngoài'];
 const GOI_Y = ['nghỉ phép năm', 'làm thêm giờ', 'an toàn điện', 'phụ cấp trách nhiệm', 'kỷ luật', 'bổ nhiệm lại', 'nâng bậc lương', 'trợ cấp'];
 
@@ -39,9 +40,85 @@ function docs() {
   </details>`;
 }
 
+const ngayVn = (d) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '');
+const ttCls = (t) => ({ 'Đang hiệu lực': 'on', 'Sắp hiệu lực': 'soon', 'Đã bị thay thế': 'old', 'Hết hiệu lực': 'old', 'Dự thảo': 'draft', 'Cần xác nhận': 'ask' }[t] || '');
+const LOC = [['tat_ca', 'Tất cả'], ['con', 'Còn hiệu lực'], ['het', 'Hết hạn, bị thay thế'], ['hoi', 'Cần xác nhận']];
+const hop = (r) => loc === 'tat_ca' || (loc === 'con' && /Đang|Sắp/.test(r.trang_thai)) || (loc === 'het' && /thay thế|Hết/.test(r.trang_thai)) || (loc === 'hoi' && /Cần|Dự thảo/.test(r.trang_thai));
+
+const DEMO_BANG = { dem: { 'Đang hiệu lực': 2, 'Đã bị thay thế': 1, 'Cần xác nhận': 1 }, muc: ['Công ty Điện lực Phú Thọ', 'Đơn vị trực thuộc'], trang_thai: ['Đang hiệu lực', 'Sắp hiệu lực', 'Đã bị thay thế', 'Hết hiệu lực', 'Dự thảo', 'Cần xác nhận'],
+  van_ban: [
+    { k: '900/QĐ-GIA', so: '900/QĐ-GIA', ngay: '2025-07-18', hl: '', ten: 'Quy định giả về chức năng nhiệm vụ các phòng', muc: 'Công ty Điện lực Phú Thọ', trang_thai: 'Đang hiệu lực', thay_the: ['800/QĐ-GIA'], thay_boi: '', sua_doi: ['901/QĐ-GIA'], sua_cho: '', gc: '', kho: [], vien_dan: 'Căn cứ Quyết định số 900/QĐ-GIA ngày 18/07/2025 về việc ban hành Quy định giả; được sửa đổi và bổ sung theo Quyết định số 901/QĐ-GIA;' },
+    { k: '901/QĐ-GIA', so: '901/QĐ-GIA', ngay: '2025-10-27', hl: '', ten: 'Sửa đổi, bổ sung Quy định giả', muc: 'Công ty Điện lực Phú Thọ', trang_thai: 'Đang hiệu lực', thay_the: [], thay_boi: '', sua_doi: [], sua_cho: '900/QĐ-GIA', gc: '', kho: [], vien_dan: '' },
+    { k: '800/QĐ-GIA', so: '800/QĐ-GIA', ngay: '2023-09-08', hl: '', ten: 'Quy định giả bản cũ', muc: 'Công ty Điện lực Phú Thọ', trang_thai: 'Đã bị thay thế', thay_the: [], thay_boi: '900/QĐ-GIA', sua_doi: [], sua_cho: '', gc: '', kho: [], vien_dan: '' },
+    { k: '700/QĐ-GIA', so: '700/QĐ-GIA', ngay: '', hl: '2026-04-01', ten: 'Phê duyệt mô hình đơn vị giả', muc: 'Đơn vị trực thuộc', trang_thai: 'Cần xác nhận', thay_the: [], thay_boi: '', sua_doi: [], sua_cho: '', gc: 'Ghi chú giả.', kho: [], vien_dan: '' }] };
+
+function loadBang(rerender, force) {
+  if (isDemo()) { bang = DEMO_BANG; return; }
+  if (bang && !force) return;
+  if (!bang) bang = { van_ban: [], dem: {}, muc: [], trang_thai: [], loading: true };
+  call('qd_bang').then((r) => { bang = r; bangErr = ''; rerender(); }).catch((e) => { bangErr = e.message || String(e); rerender(); });
+}
+
+function bangView() {
+  if (bangErr) return html`<p class="hr-err">${bangErr}</p>`;
+  if (!bang || bang.loading) return html`<p class="hint">Đang tải bảng…</p>`;
+  const d = bang.dem || {};
+  const rows = bang.van_ban.filter((r) => hop(r) && (!locMuc || r.muc === locMuc));
+  const groups = {};
+  rows.forEach((r) => { (groups[r.muc] = groups[r.muc] || []).push(r); });
+  return html`<div class="qdb">
+    <div class="qdb-sum"><span><b>${(d['Đang hiệu lực'] || 0) + (d['Sắp hiệu lực'] || 0)}</b> còn hiệu lực</span><span><b>${(d['Đã bị thay thế'] || 0) + (d['Hết hiệu lực'] || 0)}</b> hết hạn, bị thay thế</span>${d['Cần xác nhận'] ? html`<span class="ask"><b>${d['Cần xác nhận']}</b> cần xác nhận</span>` : ''}</div>
+    <div class="qd-chips">${LOC.map(([k, l]) => html`<button type="button" class="${loc === k ? 'on' : ''}" data-qdb-loc="${k}">${l}</button>`)}</div>
+    <div class="qd-chips"><button type="button" class="${!locMuc ? 'on' : ''}" data-qdb-muc="">Mọi nhóm</button>${(bang.muc || []).map((m) => html`<button type="button" class="${locMuc === m ? 'on' : ''}" data-qdb-muc="${m}">${m}</button>`)}</div>
+    <button type="button" class="btn ghost" data-qdb-them>+ Thêm văn bản</button>
+    ${!rows.length ? html`<p class="hint">Không có văn bản nào khớp bộ lọc.</p>` : ''}
+    ${Object.keys(groups).map((g) => html`<h3 class="qdb-g">${g} <small>${groups[g].length}</small></h3>
+      <ul class="qdb-list">${groups[g].map((r) => html`<li class="${ttCls(r.trang_thai) === 'old' ? 'is-old' : ''}"><button type="button" data-qdb-k="${r.k}">
+        <div class="qdb-h"><b>${r.so || 'Không số'}</b>${r.ngay ? html`<small>${ngayVn(r.ngay)}</small>` : ''}<span class="qdb-tt ${ttCls(r.trang_thai)}">${r.trang_thai}</span></div>
+        <div class="qdb-ten">${r.ten}</div>
+        <div class="qdb-rel">${r.hl ? html`<span>Hiệu lực từ ${ngayVn(r.hl)}</span>` : ''}${r.thay_boi ? html`<span>→ thay bởi <b>${r.thay_boi}</b></span>` : ''}${r.thay_the.length ? html`<span>thay thế ${r.thay_the.join(', ')}</span>` : ''}${r.sua_cho ? html`<span>sửa đổi, bổ sung ${r.sua_cho}</span>` : ''}${r.sua_doi.length ? html`<span>được sửa đổi bởi <b>${r.sua_doi.join(', ')}</b></span>` : ''}${r.kho.length ? html`<span class="kho">có trong kho</span>` : ''}</div>
+        ${r.gc ? html`<div class="qdb-gc">${r.gc}</div>` : ''}
+      </button></li>`)}</ul>`)}
+  </div>`;
+}
+
+function openRow(r, rerender) {
+  const isNew = !r;
+  r = r || { k: '', so: '', ngay: '', hl: '', ten: '', muc: locMuc || bang.muc[0], trang_thai: '', thay_the: [], sua_cho: '', gc: '', kho: [], sua_doi: [], tu: 'tay' };
+  const kho = r.k.startsWith('kho:');
+  const body = html`<div class="qdb-form">
+    ${!isNew && r.vien_dan ? html`<div class="qdb-vd"><small>Viện dẫn</small><p>${r.vien_dan}</p><button type="button" class="btn ghost" data-qdb-copy>Chép viện dẫn</button></div>` : ''}
+    ${r.kho.length ? html`<p class="hint">Trong kho: ${r.kho.map((x) => html`<button type="button" class="linkish" data-qd-open="${x.id}" data-qd-i="0" data-qd-toc="1">${x.ten}</button>`)}</p>` : ''}
+    <label class="field"><span>Số, ký hiệu</span><input name="k" value="${kho ? r.so : r.k}" ${isNew ? '' : 'readonly'} placeholder="VD: 381/QĐ-PCPT"></label>
+    <label class="field"><span>Tên, trích yếu</span><textarea name="ten" rows="2">${r.ten}</textarea></label>
+    <div class="row2"><label class="field"><span>Ngày ban hành</span><input type="date" name="ngay" value="${r.ngay}"></label>
+      <label class="field"><span>Hiệu lực từ</span><input type="date" name="hl" value="${r.hl}"></label></div>
+    <label class="field"><span>Nhóm</span><select name="muc">${bang.muc.map((m) => html`<option ${m === r.muc ? 'selected' : ''}>${m}</option>`)}</select></label>
+    <label class="field"><span>Trạng thái</span><select name="tt"><option value="">Tự tính (${r.trang_thai || 'Đang hiệu lực'})</option>${bang.trang_thai.map((t) => html`<option ${r.da_sua && t === r.trang_thai ? 'selected' : ''}>${t}</option>`)}</select></label>
+    <label class="field"><span>Thay thế các văn bản (ký hiệu, cách nhau dấu phẩy)</span><input name="thay_the" value="${r.thay_the.join(', ')}"></label>
+    <label class="field"><span>Sửa đổi, bổ sung cho văn bản</span><input name="sua_cho" value="${r.sua_cho}"></label>
+    <label class="field"><span>Ghi chú</span><textarea name="gc" rows="2">${r.gc}</textarea></label>
+    <div class="qd-nav"><button type="button" class="btn" data-qdb-save>Lưu</button>${!isNew ? html`<button type="button" class="btn ghost" data-qdb-an>Ẩn khỏi bảng</button>` : ''}</div>
+  </div>`;
+  const sh = openSheet(body.__raw, { title: isNew ? 'Thêm văn bản' : (r.so || r.ten) });
+  const root = sh.body;
+  bindOpen(root);
+  root.querySelector('[data-qdb-copy]')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(r.vien_dan); toast('Đã chép viện dẫn'); } catch (e) { errorToast(e); } });
+  const save = async (extra) => {
+    const v = (n) => root.querySelector(`[name=${n}]`).value.trim();
+    const p = { k: isNew ? v('k') : r.k, ten: v('ten'), ngay: v('ngay'), hl: v('hl'), muc: v('muc'), tt: v('tt'), thay_the: v('thay_the'), sua_cho: v('sua_cho'), gc: v('gc'), ...extra };
+    if (!p.k) return toast('Nhập số, ký hiệu văn bản');
+    try { await call('qd_bang_luu', p); toast('Đã lưu'); sh.close?.(); loadBang(rerender, true); } catch (e) { errorToast(e); }
+  };
+  root.querySelector('[data-qdb-save]').addEventListener('click', () => save({}));
+  root.querySelector('[data-qdb-an]')?.addEventListener('click', () => save({ an: true }));
+}
+
 export function qdView(rerender) {
+  const seg = html`<div class="seg qd-che"><button class="${che === 'tra' ? 'on' : ''}" data-qd-che="tra">Tra cứu</button><button class="${che === 'bang' ? 'on' : ''}" data-qd-che="bang">Bảng theo dõi</button></div>`;
+  if (che === 'bang') { loadBang(rerender); return html`<div class="qd">${seg}${bangView()}</div>`; }
   loadList(rerender);
-  return html`<div class="qd">
+  return html`<div class="qd">${seg}
     <div class="field"><input type="search" data-qd-q placeholder="Tra quy định: nghỉ phép, làm thêm giờ, Điều 12…" value="${q}" autocomplete="off"></div>
     <div class="qd-chips"><button type="button" class="${!nhom ? 'on' : ''}" data-qd-nhom="">Tất cả</button>${NHOM.map((n) => html`<button type="button" class="${nhom === n ? 'on' : ''}" data-qd-nhom="${n}">${n}</button>`)}</div>
     <label class="lg-chk"><input type="checkbox" data-qd-het ${caHet ? 'checked' : ''}> Gồm cả văn bản hết hiệu lực, bị thay thế</label>
@@ -88,6 +165,11 @@ function bindOpen(root) {
 }
 
 export function bindQd(main, rerender) {
+  main.querySelectorAll('[data-qd-che]').forEach((b) => b.addEventListener('click', () => { che = b.dataset.qdChe; localStorage.setItem('bnth.qdChe', che); rerender(); }));
+  main.querySelectorAll('[data-qdb-loc]').forEach((b) => b.addEventListener('click', () => { loc = b.dataset.qdbLoc; rerender(); }));
+  main.querySelectorAll('[data-qdb-muc]').forEach((b) => b.addEventListener('click', () => { locMuc = b.dataset.qdbMuc; rerender(); }));
+  main.querySelector('[data-qdb-them]')?.addEventListener('click', () => openRow(null, rerender));
+  main.querySelectorAll('[data-qdb-k]').forEach((b) => b.addEventListener('click', () => openRow(bang.van_ban.find((r) => r.k === b.dataset.qdbK), rerender)));
   const qi = main.querySelector('[data-qd-q]');
   if (qi) onTyping(qi, (val) => { q = val; search(main); }, 350);
   main.querySelectorAll('[data-qd-nhom]').forEach((b) => b.addEventListener('click', () => { nhom = b.dataset.qdNhom; localStorage.setItem('bnth.qdNhom', nhom); kq = null; rerender(); if (q) search(document.querySelector('main') || main); }));

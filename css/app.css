@@ -2254,3 +2254,4 @@ html[data-skin="am"] .dl-free { background: color-mix(in srgb, var(--primary) 14
 .update-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 60; border: 0; border-radius: 999px; padding: 10px 16px; background: var(--accent); color: #fff; font: inherit; font-size: .875rem; box-shadow: 0 8px 24px rgba(0,0,0,.25); cursor: pointer; animation: upd-in .3s ease-out; }
 @media (min-width: 900px) { .update-bar { bottom: 24px; } }
 @keyframes upd-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+.hr-cp-btn { width: 100%; margin: 10px 0 2px; }

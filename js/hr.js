@@ -78,6 +78,7 @@ function bienDong(d) {
   const changed = ((d.don_vi_thang && d.don_vi_thang.dong) || []).filter((r) => r.I || r.D || r.E || r.F || r.G);
   return html`
     <h4 class="ios-g">Tháng ${d.thang || '?'}</h4>${kpis(d.chi_so)}
+    <button class="btn hr-cp-btn" data-hr-cap-pho>📋 Từ 01/7/2025: người tăng &amp; biến động cấp phó</button>
     <h4 class="ios-g">Quyết định nhân sự</h4>
     <div class="hr-tools">
       <input class="hr-q" type="search" placeholder="Tìm tên, đơn vị, số QĐ…" value="${q}" data-hr-q autocomplete="off" autocorrect="off" spellcheck="false">
@@ -318,6 +319,7 @@ export function bindHr(main, rerender) {
   main.querySelectorAll('[data-hr-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.hrTab; localStorage.setItem('bnth.nsTab', tab); q = ''; rerender(); }));
   main.querySelectorAll('[data-hr-connect]').forEach((b) => b.addEventListener('click', () => openConnect(rerender)));
   main.querySelector('[data-hr-report]')?.addEventListener('click', () => openReport(unit || 'Toàn Công ty'));
+  main.querySelector('[data-hr-cap-pho]')?.addEventListener('click', openCapPho);
   main.querySelector('[data-hr-refresh]')?.addEventListener('click', () => refresh(rerender));
   // Ô tìm: chỉ thay phần kết quả, không vẽ lại ô gõ (bộ gõ tiếng Việt trên điện thoại không bị ngắt).
   const qi = main.querySelector('[data-hr-q]');
@@ -457,6 +459,22 @@ function bindReport(root) {
   }));
 }
 /** Mở báo cáo viết lời của một đơn vị (từ tab Cơ cấu). */
+async function openCapPho() {
+  const sh = openSheet('<p class="hint">Đang tổng hợp…</p>', { title: 'Biến động từ 01/7/2025' });
+  try {
+    const r = await call('ns_cap_pho', {});
+    const n = r.nhom, t = r.tang;
+    sh.body.innerHTML = html`<ul class="ios-list hr-kv">
+        <li><span>Tuyển mới</span><b>${t.tuyen_moi}</b>${t.tiep_nhan ? html`<small>+${t.tiep_nhan} tiếp nhận</small>` : ''}</li>
+        <li><span>Điều chuyển nội bộ (lượt)</span><b>${t.dieu_chuyen_noi_bo}</b></li>
+        <li><span>Bổ nhiệm mới</span><b>${t.bo_nhiem_moi}</b></li>
+        ${['A', 'B', 'C'].map((g) => html`<li><span>${n[g].ten}</span><b>${n[g].rong > 0 ? '+' : ''}${n[g].rong}</b><small>+${n[g].tang} / −${n[g].giam}</small></li>`)}
+      </ul>
+      <div class="bc-h"><span class="hint">Mỗi dòng: ±1 | loại | cũ → mới | đơn vị | từ ngày</span><button class="btn btn-primary" data-copy-report>Sao chép</button></div>
+      <pre class="bc-text" data-bc-text>${r.van_ban}</pre>`.__raw;
+    bindReport(sh.body);
+  } catch (e) { sh.body.innerHTML = ''; errorToast(e); }
+}
 function openReport(ten) {
   const bc = st?.du_lieu?.co_cau?.bao_cao || {};
   const names = Object.keys(bc);

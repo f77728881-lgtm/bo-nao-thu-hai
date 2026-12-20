@@ -24,7 +24,7 @@ import * as weather from './weather.js';
 import { hrSubtitle, hrForSearch, answerHtml, hrHitsHtml } from './hr.js';
 import { financeSummary, tien } from './finance.js';
 import { deskCard } from './desk.js';
-import { buoi as conBuoi, buoiRow as conRow } from './lichcon.js';
+import { buoi as conBuoi, buoiRow as conRow, baiTap as conBaiTap, baiTapRow as conBtRow } from './lichcon.js';
 import { waitingCount } from './cho.js';
 const financeSub = () => { const s = financeSummary(today().slice(0, 7)); return store.all('danh_muc').length ? `tháng này chi ${tien(s.chi)}${s.cho_duyet ? ' · ' + s.cho_duyet + ' chờ duyệt' : ''}` : 'thu chi, ngân sách'; };
 import { understand, hrHits, BOOK, BOOK_IDS, tipOfDay } from './ask.js';
@@ -78,7 +78,8 @@ export function todayView() {
   const gToday = khongTrung(gcal.eventsOn(t, gcal.eventsIn(gTu, gDen)), [...conBuoi(t), ...store.all('su_kien')].filter((e) => dayOf(e.bat_dau) <= t && (dayOf(e.ket_thuc) || dayOf(e.bat_dau)) >= t)).filter((e) => !isUpper(e.ten) && inTab(DOF_TITLE.test(e.ten)));
   const items = [...events.map((e) => ({ k: gcal.timeKey(e.bat_dau), mine: !isDofEvent(e) || isMine(e.ten), row: eventRow(e) })),
     ...gToday.map((e) => ({ k: gcal.timeKey(e.bat_dau), mine: !DOF_TITLE.test(e.ten) || isMine(e.ten), row: gcal.gcalRow(e) })),
-    ...conToday.map((b) => ({ k: gcal.timeKey(b.bat_dau), mine: true, row: conRow(b) }))]
+    ...conToday.map((b) => ({ k: gcal.timeKey(b.bat_dau), mine: true, row: conRow(b) })),
+    ...(todayTab === 'doffice' ? [] : conBaiTap(t)).map((g) => ({ k: gcal.timeKey(t + 'T' + g.gio), mine: true, row: conBtRow(g) }))]
     .sort((a, b) => (a.k < b.k ? -1 : 1));
   const mineRows = items.filter((x) => x.mine).map((x) => x.row);
   // Bàn làm việc: lịch của anh (bỏ lịch công ty khác) + việc ứng viên theo thứ tự ưu tiên.

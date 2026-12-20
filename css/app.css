@@ -2613,3 +2613,5 @@ body.ep-on { overflow: hidden; }
 .ep-bo { display: flex; flex-direction: column; gap: 8px; text-align: left; }
 .ep-bo textarea { width: 100%; border-radius: 10px; padding: 10px; font: inherit; }
 .ep [hidden] { display: none !important; }
+.lc-chip.later { opacity: .6; border: 1px dashed var(--line); }
+.lc-from { color: var(--accent, #4f8cff) !important; }

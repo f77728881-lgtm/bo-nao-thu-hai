@@ -29,9 +29,10 @@ export function mdNote(text) {
     } else if ((m = /^\s*[-*•]\s+(.*)$/.exec(line))) {
       if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; }
       out.push(`<li>${mdInline(m[1])}</li>`);
-    } else if ((m = /^\s*\d{1,3}[.)]\s+(.*)$/.exec(line))) {
-      if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; }
-      out.push(`<li>${mdInline(m[1])}</li>`);
+    } else if ((m = /^\s*(\d{1,3})[.)]\s+(.*)$/.exec(line))) {
+      // Giữ đúng số người viết (mục 8 tách khỏi mục 7 bởi một đoạn văn vẫn là 8, không đếm lại từ 1)
+      if (list !== 'ol') { close(); out.push(+m[1] > 1 ? `<ol start="${+m[1]}">` : '<ol>'); list = 'ol'; }
+      out.push(`<li>${mdInline(m[2])}</li>`);
     } else {
       close();
       if ((m = /^##\s+(.*)$/.exec(line))) out.push(`<h4>${mdInline(m[1])}</h4>`);
@@ -112,10 +113,10 @@ export function htmlToMd(root) {
       const t = c.nodeType === 1 ? c.tagName : '';
       if (t === 'UL' || t === 'OL') {
         flush();
-        const chk = c.classList.contains('md-check');
+        const chk = c.classList.contains('md-check'), st0 = +(c.getAttribute && c.getAttribute('start')) || 1;
         [...c.children].filter((li) => li.tagName === 'LI').forEach((li, i) => {
           const txt = inl(li).replace(/\n+/g, ' ').trim();
-          out.push(chk ? `- [${li.classList.contains('done') ? 'x' : ' '}] ${txt}` : t === 'OL' ? `${i + 1}. ${txt}` : `- ${txt}`);
+          out.push(chk ? `- [${li.classList.contains('done') ? 'x' : ' '}] ${txt}` : t === 'OL' ? `${st0 + i}. ${txt}` : `- ${txt}`);
         });
       } else if (t === 'H3' || t === 'H1' || t === 'H2') { flush(); out.push('# ' + inl(c).trim()); }
       else if (t === 'H4' || t === 'H5') { flush(); out.push('## ' + inl(c).trim()); }

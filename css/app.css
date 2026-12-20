@@ -2642,3 +2642,24 @@ pre { white-space: pre-wrap; }
 /* Bảng trượt: dvh = chiều cao thật đang thấy (Safari có thanh công cụ) */
 .sheet { max-height: 92vh; max-height: 92dvh; }
 @media (max-width: 759px) { .sheet { max-height: min(92dvh, 92%); } }
+/* Xưng hô trong hồ sơ */
+.pf-xh { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius-lg); background: var(--surface-2); font-size: .9rem; }
+.pf-xh p { margin: 2px 0; } .pf-xh span { color: var(--muted); }
+.pp-txt small.pp-xh { color: var(--primary); font-weight: 600; }
+
+/* ---------- Xem ghi chú trên điện thoại: toàn màn hình, thanh trên/dưới đặc, chữ dễ đọc ---------- */
+@media (max-width: 759px) {
+  .note-sheet .sheet { top: 0; max-height: none; height: 100vh; height: 100dvh; border-radius: 0; padding-top: var(--safe-t); }
+  .note-sheet .sheet-body { padding-left: 16px; padding-right: 16px; }
+}
+.note-sheet .ne-top, .note-sheet .ne-bar { background: var(--nbg, var(--surface)); }
+html[data-theme="dark"] .note-sheet .sheet.nc-trang, html[data-skin] .note-sheet .sheet.nc-trang { background: var(--surface); }
+.note-sheet .sheet.nc-trang .ne-top, .note-sheet .sheet.nc-trang .ne-bar { background: var(--surface); }
+.note-sheet .ne-top { border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.ne-view { font-size: 1.0625rem; line-height: 1.65; }
+.ne-view p { margin: 0 0 8px; }
+.ne-view li { margin: 0 0 6px; padding-left: 2px; }
+.ne-view li::marker { color: var(--muted); }
+.ne-view h3, .ne-view h4 { line-height: 1.35; }
+.ne-view a { overflow-wrap: anywhere; }
+.ne-view blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 8px 8px 0; }

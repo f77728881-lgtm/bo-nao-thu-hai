@@ -10,7 +10,7 @@ import { addPhotos } from './photos.js';
 import { ciPhotos, peoplePicker } from './places.js';
 import { isBoss, headExtra, bossSections, bindBoss, ptDetail, ptColors, ggLookup, ggLabel, saveContact, relHints } from './hoso.js';
 import { phongThuy } from './phongthuy.js';
-import { BEN, xepGiaDinh, doiTen, conThieu } from './giadinh.js';
+import { BEN, xepGiaDinh, doiTen, conThieu, hoHang, laGiCua, TU_GOI_Y } from './giadinh.js';
 export { namXua } from './giadinh.js';
 import { personKetNoi, canLienLac, ttOf, VONG, vongOf, MUC_TEN, toiOf, hxLine } from './ketnoi_ui.js';
 
@@ -18,12 +18,26 @@ const QUAN_HE = ['Gia đình', 'Họ hàng', 'Bạn bè', 'Đồng nghiệp', 'S
 const HUE = { 'Gia đình': 'red', 'Họ hàng': 'red', 'Bạn bè': 'green', 'Đồng nghiệp': 'blue', 'Sếp': 'purple', 'Đối tác': 'yellow', 'Hàng xóm': 'green', 'Khác': 'gray' };
 export const canPickContacts = () => !!(navigator.contacts && navigator.contacts.select);
 const goi = (n) => (n ? n.ten_goi || n.ten : '');
-const FAMILY = /^(vợ|chồng|con|bố|mẹ|cha|anh|chị|em|cháu|ông|bà|chú|bác|cô|dì|cậu|thông gia)/;
+const FAMILY = /^(vợ|chồng|con|bố|mẹ|cha|anh|chị|em|cháu|chắt|ông|bà|bá|cụ|chú|bác|cô|dì|cậu|mợ|thím|dượng|thông gia)/;
 const ggPick = (la) => ({ lookup: (q) => ggLookup(q, 5), label: ggLabel, save: (x) => saveContact(x, FAMILY.test(la() || '') ? { quan_he: 'Gia đình' } : {}) });
 const initials = (n) => { const w = String(n.ten_goi || n.ten || '?').trim().split(/\s+/); return (w[w.length - 1] || '?').charAt(0).toUpperCase(); };
 const notesOf = (id) => store.all('ghi_nho').filter((g) => (g.nguoi_ids || []).includes(id)).sort((a, b) => (String(a.ngay || a.created_at) < String(b.ngay || b.created_at) ? 1 : -1));
 const relsOf = (id) => store.all('quan_he').filter((q) => q.nguoi_id === id || q.voi_id === id);
 
+/** Cách xưng hô ngắn cho thẻ: "bác gái (bá) · chị dâu của bố". Dựng một lần mỗi lần vẽ. */
+function xhNgan() {
+  const allP = store.all('nguoi'), allR = store.all('quan_he'), toi = toiOf();
+  if (!toi || !allR.length) return () => '';
+  const hh = hoHang(allP, allR), tuToi = hh.tu(toi.id);
+  const gan = (y) => (tuToi.get(y)?.length === 1 ? hh.goi(toi.id, y)?.ten : '');
+  return (n) => {
+    const st = tuToi.get(n.id); if (!st) return '';
+    const xung = n.xung_ho || hh.goi(toi.id, n.id)?.ten || '';
+    if (st.length <= 1) return xung;
+    const qua = laGiCua(allP, allR, n.id, { hh }).map((x) => ({ ten: x.ten, y: x.ids.find((y) => y !== toi.id && gan(y)) })).find((x) => x.y);
+    return [xung, qua ? `${qua.ten} của ${gan(qua.y)}` : ''].filter(Boolean).join(' · ');
+  };
+}
 let filt = 'all', q = '', mode = localStorage.getItem('bnth.pmode') || 'vong', gdBen = localStorage.getItem('bnth.gdBen') || 'Nhà mình';
 const MODES = [['gd', 'Gia đình'], ['vong', 'Theo vòng'], ['can', 'Cần liên lạc'], ['qh', 'Quan hệ']];
 
@@ -39,10 +53,11 @@ function gdHtml(list) {
   const cur = tabs.includes(gdBen) ? gdBen : tabs[0];
   const ds = mem.filter((y) => (y.x.ben || '') === cur);
   const doiList = [...new Set(ds.map((y) => y.x.doi))].sort((a, b) => (a === null ? 1 : b === null ? -1 : b - a));
+  const xh = xhNgan();
   const row = ({ p, x }) => {
     const tel = String(p.dien_thoai || '').split(/[,;/]/)[0].replace(/[^\d+]/g, '');
     const thieu = conThieu(p);
-    const sub = [x.xung ? x.xung.charAt(0).toUpperCase() + x.xung.slice(1) : '', p.nam_sinh || (p.ngay_sinh || '').slice(0, 4), p.da_mat ? '✝' + (p.ngay_gio ? ' giỗ ' + p.ngay_gio + ' ÂL' : '') : '', p.chi, p.noi_o].filter(Boolean).join(' · ');
+    const sub = [(() => { const t = xh(p) || x.xung; return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; })(), p.nam_sinh || (p.ngay_sinh || '').slice(0, 4), p.da_mat ? '✝' + (p.ngay_gio ? ' giỗ ' + p.ngay_gio + ' ÂL' : '') : '', p.chi, p.noi_o].filter(Boolean).join(' · ');
     const card = html`<button class="pp-card gd-card ${p.da_mat ? 'gd-mat' : ''}" data-person="${p.id}">
       <span class="pp-av av-${HUE[p.quan_he] || 'red'}">${initials(p)}</span>
       <span class="pp-txt"><b>${goi(p)}</b>${sub ? html`<small>${sub}</small>` : ''}${thieu.length ? html`<em class="gd-thieu">còn thiếu: ${thieu.join(', ')}</em>` : ''}</span></button>`;
@@ -66,9 +81,10 @@ export function peopleView() {
   if (q) { const f = fold(q); list = list.filter((n) => fold([n.ten, n.ten_goi, n.don_vi, n.chuc_vu, n.noi_o, (n.so_thich || []).join(' '), (n.tinh_cach || []).join(' '), n.nguoi_than, n.ghi_chu].join(' ')).includes(f)); }
   const last = (n) => notesOf(n.id)[0];
   list.sort((a, b) => String(last(b)?.ngay || last(b)?.created_at || b.updated_at) .localeCompare(String(last(a)?.ngay || last(a)?.created_at || a.updated_at)));
-  const card = (n) => { const g = last(n), tt = ttOf(n); return html`<button class="pp-card" data-person="${n.id}">
+  const xh = xhNgan();
+  const card = (n) => { const g = last(n), tt = ttOf(n), xn = xh(n); return html`<button class="pp-card" data-person="${n.id}">
     <span class="pp-av av-${HUE[n.quan_he] || 'gray'}">${initials(n)}${tt ? html`<i class="kn-dot kn-${tt.muc}" title="${MUC_TEN[tt.muc]}"></i>` : ''}</span>
-    <span class="pp-txt"><b>${goi(n)}</b>${tt && (tt.muc === 'do' || tt.muc === 'lau') ? html`<small class="kn-due">${tt.lan_cuoi ? tt.cach + ' ngày chưa liên lạc' : 'chưa ghi liên lạc'}</small>` : ''}<small>${[n.quan_he && n.quan_he !== 'Khác' ? n.quan_he : '', n.chuc_vu, n.don_vi].filter(Boolean).join(' · ')}</small>
+    <span class="pp-txt"><b>${goi(n)}</b>${tt && (tt.muc === 'do' || tt.muc === 'lau') ? html`<small class="kn-due">${tt.lan_cuoi ? tt.cach + ' ngày chưa liên lạc' : 'chưa ghi liên lạc'}</small>` : ''}${xn ? html`<small class="pp-xh">${xn}</small>` : ''}<small>${[n.quan_he && n.quan_he !== 'Khác' && !xn ? n.quan_he : '', n.chuc_vu, n.don_vi].filter(Boolean).join(' · ')}</small>
       ${(n.so_thich || []).length ? html`<span class="pp-tags">${n.so_thich.slice(0, 3).map((t) => html`<i>${t}</i>`)}</span>` : ''}
       ${g ? html`<em>${String(g.noi_dung).slice(0, 70)}</em>` : ''}</span></button>`; };
   // Thẻ + nút gọi nhanh (khi có số).
@@ -152,7 +168,10 @@ export function openPerson(id) {
     const linkedNames = rels.map(({ other }) => fold(other?.ten || ''));
     hints = relHints(p.nguoi_than).filter((h) => !linkedNames.includes(fold(h.ten)));
     // Con, cháu: ô ghi mặc định là Kỉ niệm
-    if (kn === null) { const gd = xepGiaDinh([p], store.all('quan_he'), toiOf()?.id).get(id); kn = !!gd && gd.doi !== null && gd.doi < 0; }
+    const allP = store.all('nguoi'), allR = store.all('quan_he'), hh = hoHang(allP, allR), toi = toiOf();
+    const gd = xepGiaDinh(allP, allR, toi?.id, hh).get(id);
+    if (kn === null) kn = !!gd && gd.doi !== null && gd.doi < 0;
+    const laGi = gd ? laGiCua(allP, allR, id, { hh }).map((x) => ({ ten: x.ten, ai: x.ids.map((y) => { if (y === toi?.id) return 'anh'; const t = toi && hh.goi(toi.id, y); return goi(store.get('nguoi', y)) + (t?.ro && hh.duong(toi.id, y)?.length <= 2 ? ` (${t.ten})` : ''); }) })) : [];
     const knN = gn.filter((g) => g.loai === 'Kỉ niệm').length;
     box.innerHTML = html`
       <div class="pf-head"><span class="pp-av big av-${HUE[p.quan_he] || 'gray'}">${initials(p)}</span>
@@ -166,6 +185,7 @@ export function openPerson(id) {
       ${personKetNoi(p)}
       ${boss ? bossSections(p) : ''}
       <h4 class="ios-g">Người thân & quan hệ</h4>
+      ${gd && (gd.xung || laGi.length) ? html`<div class="pf-xh">${gd.xung ? html`<p><span>Anh gọi là</span> <b>${gd.xung}</b>${gd.ben ? html` · ${gd.ben.toLowerCase()}` : ''}${gd.doi !== null ? html` · ${doiTen(gd.doi).toLowerCase()}` : ''}</p>` : ''}${laGi.map((x) => html`<p><span>Là ${x.ten} của</span> ${x.ai.join(', ')}</p>`)}</div>` : ''}
       <ul class="ios-list">${rels.map(({ r, other, cau, rev }) => html`<li class="pf-rel"><button type="button" class="ios-row" data-pf-go="${other?.id || ''}"><span class="ios-t"><span class="pf-sent">${rev ? html`<b>${goi(other)}</b> ${cau}` : html`${goi(p)} ${cau} <b>${goi(other)}</b>`}</span></span><span class="ios-chev">›</span></button><button type="button" class="icon-btn sm" data-pf-unrel="${r.id}" aria-label="Bỏ liên kết">✕</button></li>`)}
         ${p.nguoi_than ? html`<li><div class="ios-row pf-free"><span class="ios-t">${p.nguoi_than}</span></div></li>` : ''}
         ${hints.map((h, i) => html`<li><button type="button" class="ios-row pf-hint" data-pf-hint="${i}"><span class="ios-ic">${icon('link')}</span><span class="ios-t">Nối: ${h.flip ? html`<b>${h.ten}</b> là ${h.la} của ${goi(p)}` : html`${goi(p)} là ${h.la} của <b>${h.ten}</b>`}<small>tìm trong Người quen và danh bạ Google</small></span><span class="ios-chev">›</span></button></li>`)}
@@ -236,8 +256,8 @@ function linkSheet(id, done, preset = {}) {
   const pp = peoplePicker([], { google: ggPick(() => box.querySelector('.lk-la')?.value) });
   box.innerHTML = html`<p class="hint">Chọn người kia (gõ tên; chưa có thì tạo nhanh), rồi điền quan hệ.</p>
     <div class="lk-pick"></div>
-    <div class="lk-sent"><span class="lk-a"></span> là <input class="lk-la" list="lk-sug" placeholder="vợ, con, bố, em…"> của <span class="lk-b"></span></div>
-    <datalist id="lk-sug">${['vợ', 'chồng', 'con', 'bố', 'mẹ', 'anh', 'chị', 'em', 'bạn', 'sếp', 'đồng nghiệp', 'bạn học', 'hàng xóm', 'người yêu', 'thông gia'].map((x) => html`<option value="${x}">`)}</datalist>
+    <div class="lk-sent"><span class="lk-a"></span> là <input class="lk-la" list="lk-sug" placeholder="bố, anh trai, vợ, chị dâu, bác…"> của <span class="lk-b"></span></div>
+    <datalist id="lk-sug">${[...TU_GOI_Y, 'bạn', 'sếp', 'đồng nghiệp', 'bạn học', 'hàng xóm', 'người yêu', 'thông gia'].map((x) => html`<option value="${x}">`)}</datalist>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-flip>⇄ Đảo chiều</button><span class="spacer"></span><button type="button" class="btn btn-primary" data-save>Nối</button></div>`.__raw;
   box.querySelector('.lk-pick').appendChild(pp.el);
   const other = () => store.get('nguoi', pp.get()[0] || '');

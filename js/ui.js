@@ -25,6 +25,7 @@ export const TABLE_META = {
   chuyen_di: { icon: '✈️', ic: 'travel', label: 'Chuyến đi', plural: 'Chuyến đi' },
   nhat_ky_chuyen_di: { icon: '📓', ic: 'note', label: 'Nhật ký chuyến đi', plural: 'Nhật ký chuyến đi' },
   thoi_quen: { icon: '🔁', ic: 'check', label: 'Thói quen', plural: 'Thói quen' },
+  lich_con: { icon: '🚸', ic: 'calendar', label: 'Lịch học của con', plural: 'Lịch học của con' },
   diem_danh: { icon: '✔️', ic: 'check', label: 'Điểm danh', plural: 'Điểm danh' },
   lo_trinh: { icon: '🧭', ic: 'travel', label: 'Lộ trình', plural: 'Lộ trình' },
   buoi_hoc: { icon: '📘', ic: 'note', label: 'Buổi học/tập', plural: 'Buổi học/tập' },

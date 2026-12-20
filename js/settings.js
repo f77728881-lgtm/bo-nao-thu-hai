@@ -47,7 +47,7 @@ export function setPref(k, v) {
 
 const backup = { loaded: false, data: null, msg: '' };
 const devs = { loaded: false, items: null, msg: '' };
-const push = { state: '', msg: '', busy: false, loai: JSON.parse(localStorage.getItem('bnth.push.loai') || '{"sang":true,"thoi_quen":true,"doffice":true}') };
+const push = { state: '', msg: '', busy: false, loai: { con: true, ren_luyen: true, ...JSON.parse(localStorage.getItem('bnth.push.loai') || '{"sang":true,"thoi_quen":true,"doffice":true}') } };
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 function b64uToU8(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); }
 async function pushSub() { const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
@@ -58,7 +58,7 @@ function pushCard() {
     <h3 class="card-title">${icon('spark')} Thông báo trên máy này</h3>
     ${!pushSupported() ? html`<p class="hint">Trình duyệt này chưa hỗ trợ thông báo. Trên iPhone: thêm app vào Màn hình chính rồi mở từ đó.</p>`
       : html`<p class="row-meta">${on ? '✅ Đang bật' : push.state === 'denied' ? '⛔ Đã bị chặn trong cài đặt trình duyệt' : 'Đang tắt'}</p>
-      <div class="cal-list">${opt('sang', 'Bản tin 6:30: thời tiết, nhắc mang ô, việc hôm nay')}${opt('thoi_quen', 'Nhắc thói quen đúng giờ (nếu chưa làm)')}${opt('doffice', 'Văn bản / lịch tuần D-Office mới')}</div>
+      <div class="cal-list">${opt('sang', 'Bản tin 6:30: thời tiết, nhắc mang ô, việc hôm nay')}${opt('thoi_quen', 'Nhắc thói quen đúng giờ (nếu chưa làm)')}${opt('con', 'Nhắc đưa / đón con đi học')}${opt('ren_luyen', 'Nhắc học tiếng Trung & tập (tối, nếu chưa làm)')}${opt('doffice', 'Văn bản / lịch tuần D-Office mới')}</div>
       <div class="opts">${on ? html`<button class="btn btn-ghost" data-push-test ${push.busy ? 'disabled' : ''}>Gửi thử</button><button class="btn btn-ghost" data-push-off>Tắt</button>`
         : html`<button class="btn" data-push-on ${push.busy || push.state === 'denied' ? 'disabled' : ''}>Bật thông báo</button>`}</div>`}
     ${push.msg ? html`<p class="hint">${push.msg}</p>` : ''}

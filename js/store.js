@@ -3,7 +3,7 @@ import { call, isDemo, ApiError } from './api.js';
 import { fold } from './util.js';
 
 const DB_NAME = isDemo() ? 'bnth-demo' : 'bnth';
-const TABLES = ['linh_vuc', 'du_an', 'viec', 'van_ban', 'don_vi', 'theo_doi_dv', 'su_kien', 'ghi_chu', 'dia_diem', 'check_in', 'nguoi', 'quan_he', 'ghi_nho', 'tuong_tac', 'qua_trinh', 'inbox', 'chuyen_di', 'nhat_ky_chuyen_di', 'thoi_quen', 'diem_danh', 'lo_trinh', 'buoi_hoc', 'nhat_ky_ngay', 'the_hoc', 'on_tuan', 'sach', 'phien_doc', 'muc_tieu_doc', 'gia_thi_truong', 'tai_khoan', 'danh_muc', 'ngan_sach_thang', 'giao_dich', 'ban_tin'];
+const TABLES = ['linh_vuc', 'du_an', 'viec', 'van_ban', 'don_vi', 'theo_doi_dv', 'su_kien', 'ghi_chu', 'dia_diem', 'check_in', 'nguoi', 'quan_he', 'ghi_nho', 'tuong_tac', 'qua_trinh', 'inbox', 'chuyen_di', 'nhat_ky_chuyen_di', 'thoi_quen', 'diem_danh', 'lo_trinh', 'buoi_hoc', 'nhat_ky_ngay', 'the_hoc', 'on_tuan', 'sach', 'phien_doc', 'muc_tieu_doc', 'gia_thi_truong', 'tai_khoan', 'danh_muc', 'ngan_sach_thang', 'giao_dich', 'lich_con'];
 
 const state = {
   tables: Object.fromEntries(TABLES.map((t) => [t, new Map()])),
@@ -240,28 +240,49 @@ async function flushOutbox() {
 }
 
 // ---------------- Tìm kiếm trên máy ----------------
-const SEARCH_TABLES = ['viec', 'van_ban', 'su_kien', 'ghi_chu', 'dia_diem', 'nguoi', 'ghi_nho', 'du_an', 'inbox', 'don_vi', 'chuyen_di', 'nhat_ky_chuyen_di', 'thoi_quen', 'lo_trinh', 'buoi_hoc', 'the_hoc', 'sach', 'ban_tin'];
+// Bản tin (ban_tin) không còn dùng nên không vào tìm kiếm.
+const SEARCH_TABLES = ['viec', 'van_ban', 'su_kien', 'ghi_chu', 'dia_diem', 'nguoi', 'ghi_nho', 'du_an', 'inbox', 'don_vi', 'chuyen_di', 'nhat_ky_chuyen_di', 'thoi_quen', 'lo_trinh', 'buoi_hoc', 'the_hoc', 'sach', 'lich_con'];
+// Trường "tóm tắt" được cộng điểm cao hơn phần thân (ghi chú: tom_tat, nhãn; người: chức vụ, đơn vị…).
+const KEY_FIELDS = ['tom_tat', 'nhan', 'chuc_vu', 'don_vi', 'so_hieu', 'trich_yeu', 'con', 'dia_chi'];
+// Bộ nhớ chữ đã bỏ dấu của từng bản ghi: chỉ tính lại khi bản ghi đổi (gõ tìm không phải bỏ dấu lại cả nghìn bản ghi).
+const foldCache = new Map();
+function folded(table, def, r) {
+  const k = table + ':' + r.id, c = foldCache.get(k);
+  if (c && c.u === r.updated_at) return c;
+  const fields = Object.keys(def.fields).filter((f) => ['text', 'longtext', 'list', 'enum'].includes(def.fields[f].type));
+  const val = (f) => (Array.isArray(r[f]) ? r[f].join(' ') : r[f] ?? '');
+  const rawAll = fields.map(val).join(' • ');
+  const v = { u: r.updated_at, text: fold(rawAll), raw: rawAll.toLowerCase(), title: fold(r[def.title]), rawTitle: String(r[def.title] || '').toLowerCase(),
+    key: fold(KEY_FIELDS.filter((f) => def.fields[f]).map(val).join(' • ')) };
+  foldCache.set(k, v);
+  return v;
+}
 
-export function search(q, { limit = 60 } = {}) {
+export function search(q, { limit = 60, tables = SEARCH_TABLES } = {}) {
   const query = fold(q);
   if (!query) return [];
-  const tokens = query.split(' ');
+  const tokens = query.split(' ').filter(Boolean);
+  const lower = String(q).trim().toLowerCase();
+  const hasMarks = lower !== query; // gõ có dấu: ưu tiên khớp đúng dấu ("lâm thao" ≠ "làm thao")
+  const recent = new Date(Date.now() - 30 * 864e5).toISOString();
   let hits = [];
-  for (const table of SEARCH_TABLES) {
+  for (const table of tables) {
     const def = state.schema?.[table];
-    if (!def) continue;
-    const fields = Object.keys(def.fields).filter((k) => ['text', 'longtext', 'list', 'enum'].includes(def.fields[k].type));
+    if (!def || !state.tables[table]) continue;
     for (const r of state.tables[table].values()) {
       if (r.archived) continue;
-      const text = fold(fields.map((f) => (Array.isArray(r[f]) ? r[f].join(' ') : r[f] ?? '')).join(' • '));
-      if (!tokens.every((t) => text.includes(t))) continue;
-      const title = fold(r[def.title]);
+      const f = folded(table, def, r);
+      if (!tokens.every((t) => f.text.includes(t))) continue;
+      const title = f.title;
       let score = title === query ? 50 : title.includes(query) ? 20 + (10 * query.length) / Math.max(title.length, 1) : 0;
-      tokens.forEach((t) => { if (title.includes(t)) score += 3; });
+      tokens.forEach((t) => { if (title.includes(t)) score += 3; else if (f.key.includes(t)) score += 1.5; });
+      if (f.key.includes(query)) score += 6;
+      if (hasMarks) { if (f.rawTitle.includes(lower)) score += 12; else if (f.raw.includes(lower)) score += 6; }
       if (r.ghim) score += 2;
-      const phrase = text.includes(query);
+      if ((r.updated_at || '') > recent) score += 2;
+      const phrase = f.text.includes(query);
       if (phrase) score += 10;
-      hits.push({ table, rec: r, score, text, phrase });
+      hits.push({ table, rec: r, score, text: f.text, phrase });
     }
   }
   // Có kết quả khớp nguyên cụm từ thì bỏ các kết quả chỉ khớp rời rạc từng chữ ("dự thảo… đang làm" ≠ "lâm thao").

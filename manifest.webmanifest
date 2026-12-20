@@ -38,19 +38,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Đọc sách 30 phút",
-      "short_name": "Đọc sách",
-      "url": "./#/doc-ngay",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
-      "name": "Hôm nay",
-      "url": "./#/hom-nay",
+      "name": "Người quen",
+      "url": "./#/nguoi",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -61,6 +50,28 @@
     {
       "name": "Tìm kiếm",
       "url": "./#/tim",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Lịch học của con",
+      "short_name": "Lịch con",
+      "url": "./#/lich-con",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Đọc sách 30 phút",
+      "short_name": "Đọc sách",
+      "url": "./#/doc-ngay",
       "icons": [
         {
           "src": "icons/icon-192.png",

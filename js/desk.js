@@ -92,7 +92,7 @@ export function sinceLast(prev) {
 /**
  * ev: lịch của anh hôm nay [{ ten, bat_dau, ket_thuc, ca_ngay }]; cand: việc ứng viên đã xếp ưu tiên.
  */
-export function deskCard({ t, ev, cand, cho = 0, pri = [] }) {
+export function deskCard({ t, ev, cand, cho = 0, pri = [], agenda = null, agendaN = 0 }) {
   const priIds = new Set(pri.map((v) => v.id)), priDone = pri.filter((v) => v.trang_thai === 'Xong');
   const now = vnNow(), nowMin = now.h * 60 + now.mi;
   const busy = busyBlocks(ev, t);
@@ -116,13 +116,13 @@ export function deskCard({ t, ev, cand, cho = 0, pri = [] }) {
       ${ticks.map((m) => html`<span class="dl-tick" style="left:${pct(m)}%">${hm(m).replace(':00', 'h')}</span>`)}
     </div>
     ${trung.map(([a, b]) => html`<p class="desk-warn">⚠️ Trùng giờ ${hm(Math.max(minOf(a.bat_dau), minOf(b.bat_dau)))}: ${short(a.ten)} ↔ ${short(b.ten)}</p>`)}
-    ${timed.length ? html`<div class="desk-ev">${timed.slice(0, 6).map((e) => html`<span class="desk-chip ${minOf(e.ket_thuc) !== null && dayOf(e.ket_thuc) === t && minOf(e.ket_thuc) < nowMin ? 'past' : ''}"><b>${hm(minOf(e.bat_dau))}</b> ${short(e.ten)}</span>`)}</div>` : ''}
+    ${timed.length && !agenda ? html`<div class="desk-ev">${timed.slice(0, 6).map((e) => html`<span class="desk-chip ${minOf(e.ket_thuc) !== null && dayOf(e.ket_thuc) === t && minOf(e.ket_thuc) < nowMin ? 'past' : ''}"><b>${hm(minOf(e.bat_dau))}</b> ${short(e.ten)}</span>`)}</div>` : ''}
     <div class="desk-cols">
       <div>
         <h4 class="desk-h">Việc nên làm</h4>
         ${rows.length ? html`<ul class="desk-plan">${rows.map(({ v, phut, luc }) => html`<li data-open="viec/${v.id}">
             <button class="check" data-toggle-task="${v.id}" aria-label="Đánh dấu xong"></button>
-            <span class="dp-t">${priIds.has(v.id) ? html`<b class="dp-pri" title="Ưu tiên chọn từ tối qua">★</b> ` : ''}${v.ten}</span><small>${luc !== null ? hm(luc) + ' · ' : ''}~${phut} phút</small></li>`)}</ul>`
+            <span class="dp-t">${priIds.has(v.id) ? html`<b class="dp-pri" title="Ưu tiên chọn từ tối qua">★</b> ` : ''}${v.nguon === 'Doffice' || v.doffice_id ? html`<i class="dp-src" title="Việc từ D-Office">D-Office</i> ` : ''}${v.ten}</span><small>${luc !== null ? hm(luc) + ' · ' : ''}~${phut} phút</small></li>`)}</ul>`
           : html`<p class="hint">Không còn việc nào cần xếp hôm nay 👏</p>`}
         ${pri.length ? (priDone.length ? html`<p class="desk-pri-done">★ Ưu tiên đã xong ${priDone.length}/${pri.length}${priDone.length === pri.length ? ' 🎉' : ''}</p>` : '')
           : html`<p class="hint desk-pri-hint">★ Tối nay Khép lại ngày, chọn 3 ưu tiên cho mai — sáng ra được xếp lên đầu.</p>`}
@@ -135,5 +135,7 @@ export function deskCard({ t, ev, cand, cho = 0, pri = [] }) {
           <li><a href="#/cho">⏳ <b>${cho}</b> mục đang chờ người khác →</a></li>
         </ul></div>` : ''}
     </div>
+    ${agenda ? html`<div class="desk-agenda"><h4 class="desk-h">Lịch & việc hôm nay <small>${agendaN || ''}</small></h4>
+      ${agendaN ? html`<ul class="list">${agenda}</ul>` : html`<p class="hint">Không có lịch hay việc nào hạn hôm nay.</p>`}</div>` : ''}
   </section>`;
 }

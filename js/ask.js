@@ -172,6 +172,40 @@ const rest = (fq, re) => words(fq.replace(re, ' ')).join(' ');
 const addDaysStr = (ymd, n) => new Date(Date.parse(ymd + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const L = (table, tieu_de, list, extra) => ({ kind: 'list', table, tieu_de, list, ...extra });
 
+// ---------------- Sổ tay người lao động ----------------
+// Chủ đề → mẫu câu (id trùng Sổ tay câu hỏi). Từ đồng nghĩa giúp khớp thẻ dù câu hỏi dùng chữ khác.
+export const SO_TAY = [
+  ['st_phep', /nghi phep|phep nam|nghi viec rieng|nghi khong luong|nghi le|nghi tet|nghi om|xin nghi/, 'nghi phep khong luong viec rieng'],
+  ['st_ky_luat', /ky luat|khien trach|sa thai|cach chuc|di muon|ve som|bo viec|vi pham|noi quy|thoi hieu|boi thuong|tam dinh chi/, 'ky luat noi quy vi pham'],
+  ['st_luong', /tien luong|tra luong|tam ung|nang bac|nang luong|phu cap|\bluong\b|thu nhap|lam them gio|them gio/, 'luong phu cap nang bac'],
+  ['st_phuc_loi', /phuc loi|hiem ngheo|kham suc khoe|gui tre|thoa uoc|tro cap|ho tro|quy khen thuong|dieu duong|tham hoi/, 'thoa uoc phuc loi ho tro'],
+  ['st_can_bo', /bo nhiem|quy hoach|nhiem ky|thi tuyen|sat hach|giao nhiem vu|to truong|can bo/, 'bo nhiem can bo quy hoach'],
+  ['st_nuoc_ngoai', /nuoc ngoai|xuat canh|ho chieu|du lich nuoc ngoai/, 'nuoc ngoai'],
+  ['st_bhld', /bao ho|quan ao|dong phuc|giay|gang tay|cap phat/, 'bao ho cap phat'],
+  ['st_huu', /nghi huu (duoc|co|thi|can|che do)|che do huu|huu tri|truoc tuoi|tuyen thay the/, 'nghi huu truoc tuoi thay the'],
+  ['st_dien_luc', /dien luc loai|mo hinh dien luc|truong dien luc|to san xuat|dinh bien dien luc/, 'dien luc mo hinh to'],
+  ['st_tuyen_dung', /tuyen dung|thu viec|hop dong lao dong|hdld|dao tao truoc tuyen dung|nepc/, 'tuyen dung thu viec hop dong']
+];
+const ST_ASK = /quy dinh|che do|duoc gi|duoc bao nhieu|bao nhieu ngay|thu tuc|the nao|ra sao|ai duyet|ai ky|co duoc|bi gi|muc huong|dieu kien/;
+const ST_STOP = /\b(la|gi|nao|the|thi|co|duoc|bao|nhieu|ngay|cua|cho|ve|va|hay|khong|bi|nhu|ra|sao|ai|quy|dinh|che|do|nld|nguoi|lao|dong|toi|minh|em|anh)\b/g;
+export function soTay(fq, notes) {
+  const topic = SO_TAY.find(([, re]) => re.test(fq));
+  if (!topic && !ST_ASK.test(fq)) return null;
+  const cards = notes.filter((n) => !n.archived && (n.nhan || []).includes('Sổ tay NLĐ'));
+  if (!cards.length) return topic ? L('ghi_chu', 'Sổ tay người lao động', [], { mau: topic[0] }) : null;
+  const words = (fq.replace(ST_STOP, ' ') + ' ' + (topic ? topic[2] : '')).split(/\s+/).filter((w) => w.length > 1);
+  if (!words.length) return null;
+  const scored = cards.map((n) => {
+    const t = fold(n.tieu_de), tt = fold(n.tom_tat || ''), body = fold(n.noi_dung || '');
+    let sc = 0;
+    words.forEach((w) => { if (t.includes(w)) sc += 3; if (tt.includes(w)) sc += 2; else if (body.includes(w)) sc += 0.5; });
+    if (topic && topic[1].test(t)) sc += 6;
+    return { n, sc };
+  }).filter((x) => x.sc >= 3).sort((a, b) => b.sc - a.sc);
+  if (!scored.length) return topic ? L('ghi_chu', 'Sổ tay người lao động', [], { mau: topic[0] }) : null;
+  return L('ghi_chu', 'Sổ tay người lao động', scored.slice(0, 5).map((x) => x.n), { mau: topic ? topic[0] : 'st_phep' });
+}
+
 function lifeAnswer(fq, ctx) {
   const now = ctx.now, all = (t) => (ctx.all ? ctx.all(t) : ctx[t]) || [];
   const R = parseRange(fq, now);
@@ -230,12 +264,9 @@ function lifeAnswer(fq, ctx) {
     if (/dang lam|dang chay|hien tai|^du an$/.test(fq)) return L('du_an', 'Dự án đang làm', all('du_an').filter((d) => d.trang_thai === 'Đang làm'), { mau: 'du_an' });
     if (/y tuong|de sau/.test(fq)) return L('du_an', 'Ý tưởng dự án', all('du_an').filter((d) => d.trang_thai === 'Ý tưởng'), { mau: 'du_an' });
   }
-  // Bản tin email
-  if (/^(ban tin|tin tuc|tin hom nay|tin hom qua)\b/.test(fq)) {
-    const ds = all('ban_tin').sort((a, b) => ((a.ngay || '') + (a.gio || '') < (b.ngay || '') + (b.gio || '') ? 1 : -1));
-    const ngay = /hom qua/.test(fq) ? ctx.now && addDaysStr(ctx.now, -1) : /hom nay/.test(fq) ? ctx.now : '';
-    return L('ban_tin', ngay ? 'Bản tin ' + (/hom qua/.test(fq) ? 'hôm qua' : 'hôm nay') : 'Bản tin gần đây', (ngay ? ds.filter((b) => b.ngay === ngay) : ds).slice(0, 10), { mau: 'ban_tin' });
-  }
+  // Sổ tay người lao động: hỏi về quy định, nội quy, chế độ → các thẻ Sổ tay NLĐ khớp nhất
+  const st = soTay(fq, all('ghi_chu'));
+  if (st) return st;
   // Ghi chú, inbox
   if (/^inbox|inbox chua|chua xu ly inbox|chua xep/.test(fq)) {
     // Inbox = ghi chú chưa có nhãn chính (#1_Work, #2_Life, #3_Archive).
@@ -553,7 +584,8 @@ export const BOOK = [
   ['✅ Việc', [['viec_qua_han', 'việc quá hạn', ''], ['viec_ngay', 'việc hôm nay', 'hoặc: việc ngày mai, việc thứ 2'], ['viec_tuan', 'việc tuần sau', ''], ['viec_gap', 'việc gấp', 'gấp hoặc quan trọng'], ['viec_cho', 'việc đang chờ', ''], ['viec_xong', 'việc đã xong tuần này', 'để tổng kết'], ['viec_linh_vuc', 'việc đào tạo', 'việc + tên lĩnh vực'], ['viec_khong_han', 'việc chưa có hạn', '']]],
   ['📄 Văn bản', [['vb_han', 'văn bản sắp hạn', 'hoặc: văn bản hạn tuần sau'], ['vb_qua_han', 'văn bản quá hạn', ''], ['vb_chu_tri', 'văn bản chủ trì', 'hoặc: văn bản phối hợp'], ['vb_ngay', 'văn bản tuần này', 'ban hành trong tuần'], ['dv_chua_gui', 'văn bản đơn vị chưa gửi', 'theo dõi 47 đơn vị']]],
   ['👥 Nhân sự', [['dv_dinh_bien', 'định biên Cẩm Khê', 'thừa/thiếu so với định biên'], ['dv_gioi_tinh', 'tỷ lệ nữ Lâm Thao', ''], ['dv_trinh_do', 'trình độ phòng TCNS', 'viết tắt tên phòng được'], ['dv_tuoi', 'tuổi bình quân Hòa Bình', ''], ['dv_tong', 'Phù Ninh', 'gõ tên đơn vị = xem nhanh'], ['bien_dong', 'biến động tháng này', ''], ['cbql_tong', 'số lượng trưởng phó', '12 phòng, 31 Điện lực, XN, BQL, TT — không tính BGĐ, ĐU-CĐ'], ['lanh_dao', 'lãnh đạo phòng TCNS', 'hoặc: ban lãnh đạo Điện lực Cẩm Khê — trưởng là ai, các phó'], ['chuc_danh', 'tổ trưởng tổ tổng hợp Đà Bắc', 'hoặc: tổ phó kinh doanh Yên Lập, các tổ trưởng Cẩm Khê'], ['tieu_chuan', 'tiêu chuẩn tổ trưởng tổng hợp', 'hoặc: tiêu chuẩn phó trưởng điện lực, kế toán viên'], ['bao_cao_cc', 'tổng hợp cơ cấu công ty', 'hoặc: …Điện lực Cẩm Khê, Xí nghiệp, BQL, phòng TCNS — viết sẵn, bấm Sao chép'], ['qd_loai', 'điều động tháng 12', 'nghỉ hưu, bổ nhiệm, tuyển mới…'], ['qd_ten', 'Nguyễn Văn Hùng', 'tên người → quyết định'], ['qd_so', 'QĐ 3887', 'số quyết định'], ['td_loc', 'thẩm định trễ hạn', 'hoặc: hồ sơ KV2 chưa đăng ký DO'], ['td_ma', 'TD26-001', 'mã hồ sơ']]],
-  ['🗒 Ghi chú & dự án', [['gc_ve', 'ghi chú về BHXH', 'ghi chú + chủ đề'], ['gc_ghim', 'ghi chú ghim', ''], ['gc_ngay', 'ghi chú tuần này', ''], ['inbox', 'inbox chưa xử lý', ''], ['ban_tin', 'bản tin hôm nay', 'hoặc: bản tin hôm qua, gõ chữ trong bản tin để tìm'], ['du_an', 'dự án đang làm', 'hoặc: dự án sắp hạn']]],
+  ['🗒 Ghi chú & dự án', [['gc_ve', 'ghi chú về BHXH', 'ghi chú + chủ đề'], ['gc_ghim', 'ghi chú ghim', ''], ['gc_ngay', 'ghi chú tuần này', ''], ['inbox', 'inbox chưa xử lý', ''], ['du_an', 'dự án đang làm', 'hoặc: dự án sắp hạn']]],
+  ['📚 Quy định & Sổ tay NLĐ', [['st_phep', 'nghỉ phép năm bao nhiêu ngày', 'hoặc: thủ tục nghỉ không lương, nghỉ việc riêng'], ['st_ky_luat', 'đi muộn bị kỷ luật gì', 'hoặc: thời hiệu kỷ luật, ai có quyền kỷ luật, bồi thường'], ['st_luong', 'trả lương vào ngày nào', 'hoặc: nâng bậc lương, phụ cấp, làm thêm giờ'], ['st_phuc_loi', 'hỗ trợ bệnh hiểm nghèo', 'hoặc: khám sức khỏe, gửi trẻ, quỹ phúc lợi'], ['st_can_bo', 'bổ nhiệm lại cần những gì', 'hoặc: quy hoạch cán bộ, giao nhiệm vụ tổ trưởng'], ['st_nuoc_ngoai', 'đi nước ngoài xin phép ai', ''], ['st_bhld', 'cấp phát bảo hộ lao động', 'quần áo, giày theo chức danh'], ['st_huu', 'nghỉ hưu được những gì', 'hoặc: tuyển thay thế người nghỉ trước tuổi'], ['st_dien_luc', 'mô hình Điện lực loại I', 'hoặc: Trưởng Điện lực được quyết gì'], ['st_tuyen_dung', 'thử việc bao lâu', 'hoặc: đào tạo trước tuyển dụng NEPC']]],
   ['🌱 Bản thân', [['sach_dang', 'đang đọc sách gì', 'hoặc: sách muốn đọc'], ['sach_nam', 'đọc được bao nhiêu sách năm nay', 'so với mục tiêu'], ['thoi_quen', 'thói quen hôm nay', 'kèm chuỗi ngày'], ['on_tieng_trung', 'câu tiếng Trung cần ôn', ''], ['buoi_hoc', 'buổi học tiếp theo', ''], ['tam_trang', 'tâm trạng tuần này', 'từ nhật ký ngày']]],
   ['📇 Danh bạ, nơi chốn, giá', [['sdt', 'số điện thoại Hùng', 'người hoặc đơn vị'], ['goi_y_quan', 'muốn ăn cá', 'hoặc: ăn sáng Việt Trì, đặc sản Hải Phòng, khách sạn Hòa Bình'], ['dia_diem', 'quán ăn ở Việt Trì', 'hoặc: cà phê muốn đến'], ['chuyen_di', 'chuyến đi sắp tới', ''], ['gia', 'giá vàng', 'USD, SJC, nhẫn']]]
 ];

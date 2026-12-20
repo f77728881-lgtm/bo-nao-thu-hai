@@ -15,7 +15,7 @@ export const setTrainingTab = (t) => { tab = t; };
 const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const activeHabits = () => store.all('thoi_quen').filter((h) => h.trang_thai !== 'Đã xong');
 
-function checkins(habitId) {
+export function checkins(habitId) {
   const set = new Map();
   store.all('diem_danh').forEach((d) => { if (d.thoi_quen_id === habitId) set.set(d.ngay, d); });
   return set;

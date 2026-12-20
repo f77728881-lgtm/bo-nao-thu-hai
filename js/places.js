@@ -96,7 +96,8 @@ function placeCard(p, extra = '') {
       <small>${[p.dia_danh || p.tinh, p.so_lan_den ? p.so_lan_den + ' lần' : '', p.danh_gia ? '★'.repeat(Math.round(p.danh_gia)) : ''].filter(Boolean).join(' · ')}</small>${extra}</span>
   </button>`;
   const tel = String(p.dien_thoai || '').split(/[,;/]/)[0].replace(/[^\d+]/g, '');
-  return tel ? html`<div class="pl-card-w">${card}<a class="pl-call" href="tel:${tel}" aria-label="Gọi ${p.ten}" title="Gọi ${p.dien_thoai}">📞</a></div>` : card;
+  const canShare = p.lat && p.lng || p.dia_chi || p.link_goc;
+  return tel || canShare ? html`<div class="pl-card-w">${card}${canShare ? html`<button class="pl-share ${tel ? 'two' : ''}" data-share-place="${p.id}" aria-label="Chia sẻ vị trí ${p.ten}" title="Chia sẻ vị trí">📤</button>` : ''}${tel ? html`<a class="pl-call" href="tel:${tel}" aria-label="Gọi ${p.ten}" title="Gọi ${p.dien_thoai}">📞</a>` : ''}</div>` : card;
 }
 
 export function placesView() {
@@ -127,6 +128,30 @@ export function placesView() {
     <h4 class="ios-g">Chuyến đi</h4>
     <a class="ios-row pl-trips" href="#/hanh-trinh"><span class="ios-ic">${icon('suitcase')}</span><span class="ios-t">Xem lại các chuyến đi<small>${trips.length} chuyến · lưu vết, nhật ký, ảnh</small></span><span class="ios-chev">›</span></a>`;
 }
+
+// ---------------- Chia sẻ vị trí ----------------
+/** Nội dung gửi đi: tên, địa chỉ, link Google Maps (toạ độ nếu có, không thì link gốc hoặc tìm theo địa chỉ). */
+export function shareText(p, ci) {
+  const la = ci?.lat || p.lat, ln = ci?.lng || p.lng;
+  const url = la && ln ? `https://maps.google.com/?q=${la},${ln}`
+    : p.link_goc || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.ten, p.dia_chi].filter(Boolean).join(', '))}`;
+  return { title: p.ten, text: [p.ten, p.dia_chi, p.dien_thoai ? '☎ ' + p.dien_thoai : ''].filter(Boolean).join('\n'), url };
+}
+/** Điện thoại: mở bảng chia sẻ (Zalo, Messenger…); máy tính hoặc khi không có: chép vào bộ nhớ để dán. */
+export async function sharePlace(id, ciId) {
+  const p = store.get('dia_diem', id); if (!p) return;
+  const s = shareText(p, ciId ? store.get('check_in', ciId) : null);
+  const all = s.text + '\n' + s.url;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title: s.title, text: s.text, url: s.url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(all); toast('Đã chép vị trí — dán vào Zalo/tin nhắn để gửi'); }
+  catch (e) { prompt('Chép nội dung này để gửi:', all); }
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-share-place]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation(); sharePlace(b.dataset.sharePlace, b.dataset.shareCi);
+}, true);
 
 export function ciRow(c) {
   const p = store.get('dia_diem', c.dia_diem_id);

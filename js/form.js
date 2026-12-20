@@ -27,7 +27,8 @@ const PRIMARY = {
   linh_vuc: ['ten', 'nhom', 'bieu_tuong', 'thu_tu', 'mo_ta'],
   don_vi: ['ten', 'loai', 'dau_moi', 'dien_thoai', 'email', 'ghi_chu'],
   chuyen_di: ['ten', 'diem_den', 'tu_ngay', 'den_ngay', 'trang_thai', 'loai', 'phuong_tien', 'di_cung', 'ngan_sach', 'chi_phi', 'danh_gia', 'album', 'ghi_chu'],
-  thoi_quen: ['ten', 'loai', 'ban_sac', 'noi_sau', 'moc', 'gio_nhac', 'dia_diem_lam', 'ban_2_phut', 'phan_thuong', 'lam_kho_hon', 'tu_dong', 'chuoi', 'bieu_tuong', 'tan_suat', 'ngay_trong_tuan', 'so_lan_tuan', 'thoi_luong_phut', 'muc_tieu', 'bat_dau', 'trang_thai'],
+  thoi_quen: ['ten', 'loai', 'ep_buoc', 'ban_sac', 'noi_sau', 'moc', 'gio_nhac', 'dia_diem_lam', 'ban_2_phut', 'phan_thuong', 'lam_kho_hon', 'tu_dong', 'chuoi', 'bieu_tuong', 'tan_suat', 'ngay_trong_tuan', 'so_lan_tuan', 'thoi_luong_phut', 'muc_tieu', 'bat_dau', 'trang_thai'],
+  lich_con: ['con', 'mon', 'thu', 'gio_bat_dau', 'gio_ket_thuc', 'dia_diem', 'dia_diem_id', 'nhac', 'nhac_dua_phut', 'nhac_don_phut', 'tu_ngay', 'den_ngay', 'trang_thai', 'ghi_chu'],
   lo_trinh: ['ten', 'loai', 'muc_tieu', 'bat_dau', 'so_tuan', 'thoi_quen_id', 'trang_thai', 'cach_hoc', 'mo_ta'],
   the_hoc: ['cau', 'pinyin', 'nghia', 'vi_du', 'chu_de', 'muc', 'on_ngay', 'ghi_chu'],
   buoi_hoc: ['tieu_de', 'ngay', 'gio', 'tuan', 'thu_tu', 'muc_tieu', 'noi_dung', 'bai_tap', 'tai_lieu', 'trang_thai'],
@@ -43,7 +44,8 @@ const CREATE = {
   nguoi: ['ten', 'ten_goi', 'quan_he', 'don_vi', 'so_thich'],
   du_an: ['ten', 'han', 'linh_vuc_id', 'ket_qua'],
   chuyen_di: ['ten', 'diem_den', 'tu_ngay', 'den_ngay', 'loai'],
-  thoi_quen: ['ten', 'loai', 'gio_nhac', 'tan_suat', 'ban_2_phut', 'bieu_tuong']
+  thoi_quen: ['ten', 'loai', 'gio_nhac', 'tan_suat', 'ban_2_phut', 'bieu_tuong'],
+  lich_con: ['con', 'mon', 'thu', 'gio_bat_dau', 'gio_ket_thuc', 'dia_diem', 'nhac']
 };
 const SHORT = new Set(['bool', 'date', 'num', 'ref', 'enum']);
 const hasVal = (x) => x !== undefined && x !== null && x !== '' && x !== false && !(Array.isArray(x) && !x.length);
@@ -232,6 +234,7 @@ function placeTools(rec) {
     <button type="button" class="btn btn-ghost" data-readlink>🔗 Đọc link Google Maps</button>
     ${rec && rec.dien_thoai ? html`<a class="btn btn-ghost pl-call-btn" href="tel:${telOf(rec.dien_thoai)}">📞 Gọi ${rec.dien_thoai}</a>` : ''}
     ${rec && rec.lat && rec.lng ? html`<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${rec.lat},${rec.lng}">🧭 Chỉ đường</a>` : ''}
+    ${rec && (rec.lat && rec.lng || rec.dia_chi || rec.link_goc) ? html`<button type="button" class="btn btn-ghost" data-share-place="${rec.id}">📤 Chia sẻ vị trí</button>` : ''}
   </div><p class="hint place-hint"></p>`;
 }
 
@@ -300,7 +303,8 @@ function extraFor0(table, rec) {
     return html`<section class="sub"><h4>Việc của dự án <span class="count">${done}/${tasks.length} xong</span> <button type="button" class="link" data-new-task>+ Thêm việc</button></h4></section>`;
   }
   if (table === 'dia_diem') return html`${placeGallery(rec)}${placeTools(rec)}${placeVisitsHtml(rec)}`;
-  if (table === 'check_in') return ciPhotos(rec);
+  if (table === 'check_in') { const p = store.get('dia_diem', rec.dia_diem_id); const la = rec.lat || p?.lat, ln = rec.lng || p?.lng;
+    return html`${ciPhotos(rec)}${p ? html`<div class="place-tools">${la && ln ? html`<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${la},${ln}">🧭 Chỉ đường</a>` : ''}<button type="button" class="btn btn-ghost" data-share-place="${p.id}" data-share-ci="${rec.id}">📤 Chia sẻ vị trí</button></div>` : ''}`; }
   if (table === 'su_kien') {
     return html`<section class="sub"><h4>Thao tác</h4><div class="chips">
       ${rec.trang_thai !== 'Đã diễn ra' ? html`<button type="button" class="chip" data-ev="done">✅ Đã diễn ra</button>` : ''}

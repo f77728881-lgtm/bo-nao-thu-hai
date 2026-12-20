@@ -7,7 +7,6 @@ import { micButton } from './voice.js';
 import './emojicon.js';
 import './dnd.js';
 import { ibAction } from './inbox.js';
-import { openBanTin } from './bantin.js';
 import { openTaskActions } from './taskquick.js';
 import { CONFIG } from './config.js';
 import { Auth, isDemo } from './api.js';
@@ -21,6 +20,8 @@ import { travelView, bindTravel, openTrip, setTravelTab } from './travel.js';
 import { settingsView, bindSettings, applyPrefs } from './settings.js';
 import { captureShare, handlePendingShare } from './share.js';
 import { journalView, bindJournal, openReview } from './review.js';
+import { lichConView } from './lichcon.js';
+import { epCheck } from './epbuoc.js';
 import { trainingView, bindTraining, toggleHabit, openSession, openProgram } from './training.js';
 import { toast, errorToast, openSheet, closeSheet, TABLE_META, onTyping } from './ui.js';
 import { html, esc, whenLabel, debounce, today } from './util.js';
@@ -54,6 +55,7 @@ const ROUTES = {
   nguoi: () => peopleView(),
   'cai-dat': () => settingsView(),
   'ren-luyen': () => trainingView(),
+  'lich-con': () => lichConView(),
   'nhat-ky': () => journalView(),
   'on-tuan': () => weeklyView(),
   'tu-sach': () => shelfView(),
@@ -393,7 +395,7 @@ function openTarget(target, fromSheet, isBack = false) {
   const [table, id] = target.split('/');
   if (!isBack) { if (fromSheet && curOpen && curOpen !== target) backStack.push(curOpen); else if (!fromSheet) backStack = []; }
   curOpen = target;
-  if (table === 'ban_tin') openBanTin(id); else if (table === 'ghi_chu') openNote(id); else if (table === 'sach') openBook(id); else if (table === 'chuyen_di') openTrip(id); else if (table === 'nguoi') openPerson(id); else if (table === 'lo_trinh') openProgram(id); else if (table === 'buoi_hoc') openSession(id); else if (table === 'su_kien' && !fromSheet) openEventView(id); else openRecord(table, id);
+  if (table === 'ghi_chu') openNote(id); else if (table === 'sach') openBook(id); else if (table === 'chuyen_di') openTrip(id); else if (table === 'nguoi') openPerson(id); else if (table === 'lo_trinh') openProgram(id); else if (table === 'buoi_hoc') openSession(id); else if (table === 'su_kien' && !fromSheet) openEventView(id); else openRecord(table, id);
   const head = [...document.querySelectorAll('.sheet-wrap:not(.closing) .sheet-head')].pop();
   if (head && backStack.length && !head.querySelector('[data-back]')) {
     const b = document.createElement('button');
@@ -476,6 +478,10 @@ async function start() {
   if (!isDemo() && Auth.token && !Auth.session && Auth.valid()) Auth.exchange();
   setInterval(() => { if (document.visibilityState === 'visible' && Auth.valid()) store.sync(); }, CONFIG.SYNC_EVERY_MS);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Auth.valid()) store.sync(); });
+  // Ép làm thói quen: mở app / quay lại app / mỗi phút kiểm tra một lần.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(epCheck, 800); });
+  setInterval(() => { if (document.visibilityState === 'visible') epCheck(); }, 60e3);
+  setTimeout(epCheck, 1500);
 
   if ('serviceWorker' in navigator && !isDemo() && location.protocol === 'https:') {
     const hadCtl = !!navigator.serviceWorker.controller;

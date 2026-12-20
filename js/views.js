@@ -15,7 +15,6 @@ import { todayPriorities, closeDayCard } from './review.js';
 import { isInboxNote, inboxCount } from './notes.js';
 import { healthCard } from './health.js';
 import { inboxCard } from './inbox.js';
-import { banTinCard } from './bantin.js';
 import { isLocked } from './lock.js';
 import { micButton } from './voice.js';
 import * as gcal from './extcal.js';
@@ -25,6 +24,7 @@ import * as weather from './weather.js';
 import { hrSubtitle, hrForSearch, answerHtml, hrHitsHtml } from './hr.js';
 import { financeSummary, tien } from './finance.js';
 import { deskCard } from './desk.js';
+import { buoi as conBuoi, buoiRow as conRow } from './lichcon.js';
 import { waitingCount } from './cho.js';
 const financeSub = () => { const s = financeSummary(today().slice(0, 7)); return store.all('danh_muc').length ? `tháng này chi ${tien(s.chi)}${s.cho_duyet ? ' · ' + s.cho_duyet + ' chờ duyệt' : ''}` : 'thu chi, ngân sách'; };
 import { understand, hrHits, BOOK, BOOK_IDS, tipOfDay } from './ask.js';
@@ -71,16 +71,18 @@ export function todayView() {
   // Lịch hôm nay: sự kiện trong app + lịch Google khác; bỏ lịch cấp trên.
   const events = store.all('su_kien').filter((e) => e.trang_thai !== 'Hủy').filter((e) => {
     const st = dayOf(e.bat_dau), en = dayOf(e.ket_thuc) || st;
-    return (st <= t && en >= t) || (e.lap_lai && /FREQ=DAILY/.test(e.lap_lai) && st <= t);
+    return (st <= t && en >= t) || (e.lap_lai && st <= t && lapHom(e.lap_lai, st, t));
   }).filter((e) => !isUpper(e.ten) && inTab(isDofEvent(e)));
   const [gTu, gDen] = gridRange(t.slice(0, 7));
-  const gToday = khongTrung(gcal.eventsOn(t, gcal.eventsIn(gTu, gDen)), store.all('su_kien').filter((e) => dayOf(e.bat_dau) <= t && (dayOf(e.ket_thuc) || dayOf(e.bat_dau)) >= t)).filter((e) => !isUpper(e.ten) && inTab(DOF_TITLE.test(e.ten)));
+  const conToday = todayTab === 'doffice' ? [] : conBuoi(t);
+  const gToday = khongTrung(gcal.eventsOn(t, gcal.eventsIn(gTu, gDen)), [...conBuoi(t), ...store.all('su_kien')].filter((e) => dayOf(e.bat_dau) <= t && (dayOf(e.ket_thuc) || dayOf(e.bat_dau)) >= t)).filter((e) => !isUpper(e.ten) && inTab(DOF_TITLE.test(e.ten)));
   const items = [...events.map((e) => ({ k: gcal.timeKey(e.bat_dau), mine: !isDofEvent(e) || isMine(e.ten), row: eventRow(e) })),
-    ...gToday.map((e) => ({ k: gcal.timeKey(e.bat_dau), mine: !DOF_TITLE.test(e.ten) || isMine(e.ten), row: gcal.gcalRow(e) }))]
+    ...gToday.map((e) => ({ k: gcal.timeKey(e.bat_dau), mine: !DOF_TITLE.test(e.ten) || isMine(e.ten), row: gcal.gcalRow(e) })),
+    ...conToday.map((b) => ({ k: gcal.timeKey(b.bat_dau), mine: true, row: conRow(b) }))]
     .sort((a, b) => (a.k < b.k ? -1 : 1));
   const mineRows = items.filter((x) => x.mine).map((x) => x.row);
   // Bàn làm việc: lịch của anh (bỏ lịch công ty khác) + việc ứng viên theo thứ tự ưu tiên.
-  const deskEv = [...events.filter((e) => !isDofEvent(e) || isMine(e.ten)), ...gToday.filter((e) => !DOF_TITLE.test(e.ten) || isMine(e.ten))];
+  const deskEv = [...events.filter((e) => !isDofEvent(e) || isMine(e.ten)), ...gToday.filter((e) => !DOF_TITLE.test(e.ten) || isMine(e.ten)), ...conToday];
   const seen = new Set(), deskCand = [];
   const pushC = (v) => { if (v && isOpen(v) && !seen.has(v.id)) { seen.add(v.id); deskCand.push(v); } };
   todayPriorities().forEach(pushC); overdue.forEach(pushC); due.forEach(pushC);
@@ -105,8 +107,7 @@ export function todayView() {
   else if (statFilter === 'daxong') body = section('Đã xong hôm nay', doneToday.map((v) => taskRow(v)), { empty: 'Chưa xong việc nào hôm nay.' });
   else body = html`
       ${section('Quá hạn', overdue.map((v) => taskRow(v)), { limit: 5 })}
-      ${agendaSection}
-      ${section('Văn bản sắp hạn (7 ngày)', docs.map(docRow), { limit: 5 })}`;
+      ${section('Văn bản sắp hạn (7 ngày)', docs.map(docRow), { limit: 5 })}`; // Lịch & việc hôm nay nằm trong Bàn làm việc
 
   // Điện thoại: một cột theo thứ tự "o" (order). Máy tính rộng: cột chính (công việc) + cột phải (cá nhân).
   const o = (n, x) => (x && (x.__raw ?? x) ? html`<div class="tw" style="order:${n}">${x}</div>` : '');
@@ -122,7 +123,7 @@ export function todayView() {
     ${!statFilter ? askTipCard() : ''}
     <div class="today ${off ? 'no-rail' : ''}">
       <div class="today-main">
-        ${!statFilter ? o(0, deskCard({ t, ev: deskEv, cand: deskCand, cho: waitingCount(), pri: todayPriorities() })) : ''}
+        ${!statFilter ? o(0, deskCard({ t, ev: deskEv, cand: deskCand, cho: waitingCount(), pri: todayPriorities(), agenda: html`${items.length ? agenda : ''}${due.map((v) => taskRow(v))}`, agendaN: items.length + due.length })) : ''}
         ${o(0, inboxCard())}
         ${o(2, tabs)}${o(3, stats)}
         ${!statFilter ? o(4, healthCard()) : ''}
@@ -135,7 +136,6 @@ export function todayView() {
         ${o(5, todayReadCard())}
         ${o(6, leCard(gToday))}
         ${!off ? html`${o(7, upcomingTripCard())}${o(7, goiYCard())}${o(8, habitStrip())}` : ''}
-        ${!statFilter ? o(10, banTinCard()) : ''}
       </aside>
     </div>`;
 }
@@ -370,6 +370,16 @@ export function khongTrung(gEvents, appEvents) {
   const keys = new Set(appEvents.map((e) => evKey(e.ten)));
   return gEvents.filter((e) => !COMPANY_CAL.test(gcal.calOf(e.lich_id)?.ten || '') && !keys.has(evKey(e.ten)));
 }
+/** Sự kiện lặp (RRULE) có rơi vào ngày day không; s = ngày bắt đầu. Hiểu DAILY, WEEKLY (kể cả BYDAY nhiều thứ), MONTHLY, YEARLY, UNTIL. */
+export function lapHom(rule, s, day) {
+  const until = (rule.match(/UNTIL=(\d{4})(\d{2})(\d{2})/) || []).slice(1).join('-');
+  if (until && day > until) return false;
+  if (/FREQ=DAILY/.test(rule)) return true;
+  if (/FREQ=WEEKLY/.test(rule)) { const by = (rule.match(/BYDAY=([A-Z,]+)/) || [])[1]; return by ? by.split(',').includes(['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][new Date(day + 'T00:00:00Z').getUTCDay()]) : weekdayName(s) === weekdayName(day); }
+  if (/FREQ=MONTHLY/.test(rule)) return s.slice(8) === day.slice(8);
+  if (/FREQ=YEARLY/.test(rule)) return s.slice(5) === day.slice(5);
+  return false;
+}
 function itemsOn(day) {
   const allTasks = store.all('viec').filter((v) => dayOf(v.han) === day);
   const allDocs = store.all('van_ban').filter((d) => dayOf(d.han_xu_ly) === day);
@@ -378,17 +388,13 @@ function itemsOn(day) {
   const events = store.all('su_kien').filter((e) => {
     const s = dayOf(e.bat_dau), en = dayOf(e.ket_thuc) || s;
     if (s <= day && en >= day) return true;
-    if (!e.lap_lai || s > day) return false;
-    if (/FREQ=DAILY/.test(e.lap_lai)) return true;
-    if (/FREQ=WEEKLY/.test(e.lap_lai)) return weekdayName(s) === weekdayName(day);
-    if (/FREQ=MONTHLY/.test(e.lap_lai)) return s.slice(8) === day.slice(8);
-    if (/FREQ=YEARLY/.test(e.lap_lai)) return s.slice(5) === day.slice(5);
-    return false;
+    return !!e.lap_lai && s <= day && lapHom(e.lap_lai, s, day);
   });
   const ev2 = events.filter((e) => (isDofEvent(e) ? layers.co : layers.ca));
-  const g = khongTrung(gcal.eventsOn(day, gList), events).filter((e) => (DOF_TITLE.test(e.ten || '') ? layers.co : layers.ca));
+  const con = layers.ca ? conBuoi(day) : [];
+  const g = khongTrung(gcal.eventsOn(day, gList), [...events, ...conBuoi(day)]).filter((e) => (DOF_TITLE.test(e.ten || '') ? layers.co : layers.ca));
   const remind = allTasks.filter((v) => v.trang_thai !== 'Xong').length + allDocs.filter((d) => d.trang_thai !== 'Xong' && !store.all('viec').some((v) => (v.van_ban_ids || []).includes(d.id))).length;
-  return { tasks, docs, events: ev2, g, remind };
+  return { tasks, docs, events: ev2, g, remind, con };
 }
 let gList = [];
 
@@ -406,7 +412,7 @@ export function calendarView() {
     if (i >= 35 && d.slice(0, 7) !== calMonth) break;
     const it = itemsOn(d);
     const dots = [
-      ...it.events.slice(0, 2).map(() => 'ev'),
+      ...[...it.events, ...it.con].slice(0, 2).map(() => 'ev'),
       ...it.tasks.filter((v) => isOpen(v)).slice(0, 3).map((v) => quadrant(v)),
       ...it.docs.slice(0, 2).map(() => 'doc')
     ];
@@ -431,7 +437,7 @@ export function calendarView() {
     <div class="cal-layers">${[['co', '🏢 Công ty'], ['ca', '👤 Cá nhân'], ['nh', '🔔 Lời nhắc']].map(([k, l]) => html`<button class="chip ${layers[k] ? 'on' : ''}" data-cal-layer="${k}">${l}</button>`)}</div>
     ${lunarCard(calDay, { compact: true })}
     ${section(`${weekdayName(calDay, true)} ${fmtDate(calDay, true)}`, [
-      ...[...it.events.map((e) => [gcal.timeKey(e.bat_dau), eventRow(e)]), ...it.g.map((e) => [gcal.timeKey(e.bat_dau), gcal.gcalRow(e)])]
+      ...[...it.events.map((e) => [gcal.timeKey(e.bat_dau), eventRow(e)]), ...it.con.map((b) => [gcal.timeKey(b.bat_dau), conRow(b)]), ...it.g.map((e) => [gcal.timeKey(e.bat_dau), gcal.gcalRow(e)])]
         .sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((x) => x[1]),
       ...it.tasks.map((v) => taskRow(v)),
       ...it.docs.map(docRow),
@@ -506,46 +512,64 @@ function lifeCard(a) {
 export function searchView(q, rerender) {
   return html`
     <header class="page-head"><h1>Tìm kiếm</h1></header>
-    <div class="search-box"><input id="search-input" type="search" placeholder="Tìm hoặc hỏi: định biên Cẩm Khê, QĐ 3887…" value="${q}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">${raw(micButton('search-input'))}</div>
+    <div class="search-box"><input id="search-input" type="search" placeholder="Tìm hoặc hỏi · “danh bạ Tên” để tra danh bạ" value="${q}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">${raw(micButton('search-input'))}</div>
     <div id="search-results">${searchResults(q, rerender)}</div>`;
 }
 
 /** Phần kết quả (cập nhật riêng khi gõ, không vẽ lại ô gõ để bộ gõ tiếng Việt không bị ngắt). */
-// Kết quả tìm theo nhóm: Người quen mở sẵn; Việc, Văn bản, Lịch, Ghi chú… thu gọn thành một dòng, chạm để xem (nhớ nhóm đã mở).
-const SR_OPEN = new Set(['nguoi']);
+// Kết quả tìm: "Phù hợp nhất" (trộn mọi loại, điểm cao nhất) rồi các nhóm xếp theo độ khớp; nhóm đứng đầu mở sẵn,
+// các nhóm sau thu gọn một dòng, chạm để xem (nhớ nhóm đã mở).
 const srOpened = new Set();
 document.addEventListener('toggle', (e) => {
   const d = e.target; if (!d.matches?.('details[data-sr]')) return;
   if (d.open) srOpened.add(d.dataset.sr); else srOpened.delete(d.dataset.sr);
 }, true);
-function srGroups(groups) {
-  const ents = Object.entries(groups).sort(([a], [b]) => (SR_OPEN.has(b) ? 1 : 0) - (SR_OPEN.has(a) ? 1 : 0));
-  const row = (t, r) => (t === 'viec' ? taskRow(r) : t === 'van_ban' ? docRow(r) : t === 'su_kien' ? eventRow(r) : genericRow(t, r));
-  const open = ents.filter(([t]) => ents.length === 1 || SR_OPEN.has(t));
-  const shut = ents.filter((e) => !open.includes(e));
-  return html`${open.length ? html`<div class="grid">${open.map(([t, recs]) => section(TABLE_META[t].plural, recs.map((r) => row(t, r)), { limit: 6 }))}</div>` : ''}
-    ${shut.length ? html`<div class="sr-folds">${shut.map(([t, recs]) => html`<details class="card sr-fold" data-sr="${t}" ${srOpened.has(t) ? 'open' : ''}><summary><span class="sr-t">${String(TABLE_META[t].plural).replace(/^\p{Extended_Pictographic}\s*/u, '')}</span><span class="count">${recs.length}</span><span class="sr-chev">›</span></summary><ul class="list">${recs.slice(0, 30).map((r) => row(t, r))}</ul>${recs.length > 30 ? html`<p class="hint">Còn ${recs.length - 30} mục nữa: gõ cụ thể hơn để thu hẹp.</p>` : ''}</details>`)}</div>` : ''}`;
+const srRow = (t, r) => (t === 'viec' ? taskRow(r) : t === 'van_ban' ? docRow(r) : t === 'su_kien' ? eventRow(r) : genericRow(t, r));
+const srLabel = (t) => String(TABLE_META[t]?.plural || t).replace(/^\p{Extended_Pictographic}\s*/u, '');
+function srGroups(hits) {
+  const groups = new Map();
+  hits.forEach((h) => { if (!groups.has(h.table)) groups.set(h.table, []); groups.get(h.table).push(h.rec); });
+  const ents = [...groups.entries()]; // đã theo thứ tự điểm cao nhất của mỗi nhóm
+  const tables = ents.length;
+  // Nhiều loại kết quả: hiện 5 kết quả khớp nhất lên đầu, kèm nhãn loại.
+  const best = tables > 1 && hits.length > 5 ? hits.slice(0, 5) : [];
+  const bestHtml = best.length ? html`<section class="card sr-best"><h3 class="card-title">Phù hợp nhất</h3><ul class="list">${best.map((h) => html`<li class="sr-best-i"><small class="sr-kind">${srLabel(h.table)}</small><ul class="list">${srRow(h.table, h.rec)}</ul></li>`)}</ul></section>` : '';
+  return html`${bestHtml}<div class="sr-folds">${ents.map(([t, recs], i) => html`<details class="card sr-fold" data-sr="${t}" ${srOpened.has(t) || (i === 0 && !best.length) || tables === 1 ? 'open' : ''}><summary><span class="sr-t">${srLabel(t)}</span><span class="count">${recs.length}</span><span class="sr-chev">›</span></summary><ul class="list">${recs.slice(0, 30).map((r) => srRow(t, r))}</ul>${recs.length > 30 ? html`<p class="hint">Còn ${recs.length - 30} mục nữa: gõ cụ thể hơn để thu hẹp.</p>` : ''}</details>`)}</div>`;
+}
+
+// Danh bạ (Google + HRMS) chỉ tra khi câu bắt đầu bằng "danh bạ", "sđt", "số điện thoại", "liên hệ" — tra danh bạ chậm
+// (gọi máy chủ) nên không chen lên đầu mọi lần tìm.
+const DB_PREFIX = /^(danh ba|db|sdt|so dien thoai|dien thoai|so dt|lien he)\b\s*(cua\s+)?/;
+export function contactQuery(q) {
+  const f = fold(q).trim();
+  const m = f.match(DB_PREFIX);
+  if (!m) return '';
+  // Giữ nguyên chữ có dấu người dùng gõ sau tiền tố.
+  const words = String(q).trim().split(/\s+/), n = m[0].trim().split(/\s+/).filter(Boolean).length;
+  return words.slice(n).join(' ').trim();
 }
 
 export function searchResults(q, rerender) {
   q = String(q || '').trim();
   const locked = isLocked();
+  const cq = contactQuery(q);
   const hr = locked ? null : hrForSearch(rerender);
   let ans = q ? understand(q, { hr, now: today(), all: (t) => store.all(t) }) : null;
   if (ans) markUsed(ans.mau);
-  const hits = ans && ans.kind === 'goi_y_quan' ? [] : store.search(q); // gợi ý quán: không chen kết quả tìm thường
-  const groups = {};
-  hits.forEach((h) => (groups[h.table] = groups[h.table] || []).push(h.rec));
+  const hits = ans && ans.kind === 'goi_y_quan' ? [] : cq ? (cq.length >= 2 ? store.search(cq, { tables: ['nguoi', 'don_vi'], limit: 20 }) : []) : store.search(q, { limit: 150 }); // tra danh bạ / gợi ý quán: không chen kết quả tìm thường
   const HR_KINDS = ['chuc_danh', 'don_vi', 'quyet_dinh', 'tong_quan', 'ho_so', 'bao_cao_cc', 'lanh_dao', 'cbql_tong', 'tieu_chuan', 'cho_so_lieu'];
   const hrLocked = locked && ans && HR_KINDS.includes(ans.kind);
-  const hh = !locked && q && (!ans || (!HR_KINDS.includes(ans.kind) && ans.kind !== 'goi_y_quan')) ? hrHits(q, hr) : { qd: [], don_vi: [], ho_so: [] };
+  const hh = !locked && q && !cq && (!ans || (!HR_KINDS.includes(ans.kind) && ans.kind !== 'goi_y_quan')) ? hrHits(q, hr) : { qd: [], don_vi: [], ho_so: [] };
   const hrN = hh.qd.length + hh.don_vi.length + hh.ho_so.length;
   const card = !ans ? '' : hrLocked ? html`<section class="ans"><p>🔒 Số liệu Nhân sự đang khóa. <a href="#/nhan-su">Mở khóa</a> rồi tìm lại.</p></section>` : HR_KINDS.includes(ans.kind) ? answerHtml(ans) : lifeCard(ans);
-  return html`${ggSection(q)}${vkSection(q)}${card}
-    ${q ? (hits.length || hrN ? html`${hrN ? hrHitsHtml(hh) : ''}${srGroups(groups)}`
+  const dbHint = q && !cq && q.length >= 3 && q.split(/\s+/).length <= 4 && !(ans && ans.kind === 'danh_ba')
+    ? html`<p class="sr-db"><button class="link" data-ask="danh bạ ${q}">${icon('user')} Tra danh bạ “${q.length > 30 ? q.slice(0, 30) + '…' : q}”</button></p>` : '';
+  return html`${card}${cq ? ggSection(cq) : ''}${vkSection(q)}
+    ${q && !cq ? (hits.length || hrN ? html`${srGroups(hits)}${hrN ? hrHitsHtml(hh) : ''}`
       : ans ? '' : html`<p class="empty big">Không thấy trong app kết quả cho “${q}”.</p>`)
-      : askBook()}
-    ${q ? (hits.length || hrN || ans
+      : !q ? askBook() : cq.length < 3 ? html`<p class="hint">Gõ tên người sau “danh bạ”, vd: danh bạ Phạm Hồng Hải.</p>` : hits.length ? srGroups(hits) : ''}
+    ${dbHint}
+    ${q && !cq ? (hits.length || hrN || ans
       ? html`<p class="ask-ai-more"><button class="link" data-ask-open data-ask-q="${q}">✨ Chưa đúng ý? Hỏi AI câu này</button></p>`
       : html`<div class="ask-ai-cta"><button class="btn btn-primary" data-ask-open data-ask-q="${q}">✨ Hỏi AI: “${q.length > 40 ? q.slice(0, 40) + '…' : q}”</button><small>Claude đọc được dữ liệu app (tốn lượt); Gemini chỉ soạn thảo, kiến thức chung.</small></div>`) : ''}`;
 }
@@ -610,6 +634,7 @@ export function moreView() {
       ['#/ren-luyen', 'spark', 'Rèn luyện', 'thói quen, lộ trình học & tập'],
       ['#/nhat-ky', 'moon', 'Nhìn lại ngày & tuần', 'khép lại ngày · ôn tuần · tâm trạng'],
       ['#/nguoi', 'people', 'Người quen', `${n('nguoi')} người · ${n('ghi_nho')} điều đã ghi`],
+      ['#/lich-con', 'calendar', 'Lịch học của con', `${n('lich_con', (r) => (r.trang_thai || 'Đang học') === 'Đang học')} lớp · nhắc đưa đón`],
       ['#/hanh-trinh', 'travel', 'Chuyến đi', `${n('chuyen_di')} chuyến · xem lại, nhật ký`]]],
     ['Tiện ích', [
       ['#/lich', 'calendar', 'Lịch & sự kiện', 'tháng này, lịch Google'],

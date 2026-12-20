@@ -37,18 +37,25 @@ export function peopleView() {
     <span class="pp-txt"><b>${goi(n)}</b>${tt && (tt.muc === 'do' || tt.muc === 'lau') ? html`<small class="kn-due">${tt.lan_cuoi ? tt.cach + ' ngày chưa liên lạc' : 'chưa ghi liên lạc'}</small>` : ''}<small>${[n.quan_he && n.quan_he !== 'Khác' ? n.quan_he : '', n.chuc_vu, n.don_vi].filter(Boolean).join(' · ')}</small>
       ${(n.so_thich || []).length ? html`<span class="pp-tags">${n.so_thich.slice(0, 3).map((t) => html`<i>${t}</i>`)}</span>` : ''}
       ${g ? html`<em>${String(g.noi_dung).slice(0, 70)}</em>` : ''}</span></button>`; };
+  // Thẻ + nút gọi nhanh (khi có số).
+  const cardW = (n) => { const tel = String(n.dien_thoai || '').split(/[,;/]/)[0].replace(/[^\d+]/g, '');
+    return tel ? html`<div class="pp-card-w">${card(n)}<a class="pp-call" href="tel:${tel}" aria-label="Gọi ${goi(n)}">📞</a></div>` : card(n); };
+  // Dải "Cần hỏi thăm": ảnh đại diện cuộn ngang, chạm để mở hồ sơ.
+  const can = mode === 'vong' && !q ? canLienLac(list).slice(0, 12) : [];
+  const strip = can.length ? html`<div class="pp-strip" aria-label="Cần hỏi thăm"><span class="pp-strip-t">Cần hỏi thăm</span>${can.map((x) => html`<button class="pp-mini" data-person="${x.n.id}"><span class="pp-av av-${HUE[x.n.quan_he] || 'gray'}">${initials(x.n)}<i class="kn-dot kn-${ttOf(x.n)?.muc || 'do'}"></i></span><small>${goi(x.n).split(' ').pop()}</small></button>`)}</div>` : '';
   return html`<header class="page-head"><h1>Người quen</h1><div class="filters" style="margin:0">
-      ${canPickContacts() ? html`<button class="btn btn-ghost" data-pick-contacts>${icon('phone')} Từ danh bạ</button>` : ''}
+      ${canPickContacts() ? html`<button class="icon-btn" data-pick-contacts aria-label="Lấy từ danh bạ máy" title="Lấy từ danh bạ máy">${icon('phone')}</button>` : ''}
       <button class="btn btn-ghost" data-new="nguoi">＋ Người</button></div></header>
     <input class="nx-search" type="search" id="people-search" placeholder="Tìm: tên, sở thích, nơi ở… (vd: thích đọc sách)" value="${q}" autocomplete="off">
     <div class="seg pp-mode">${MODES.map(([k, l]) => html`<button class="${mode === k ? 'on' : ''}" data-pmode="${k}">${l}${k === 'can' && canLienLac(list).length ? html` <em class="kn-badge">${canLienLac(list).length}</em>` : ''}</button>`)}</div>
+    ${strip}
     ${!toi ? html`<p class="hint kn-toi-hint">Thêm <button type="button" class="link" data-kn-toi>hồ sơ của anh</button> (năm sinh, giới tính) để xem hợp/xung tuổi với từng người.</p>` : ''}
     ${mode === 'qh' ? html`<div class="chips pp-filt"><button class="chip ${filt === 'all' ? 'on' : ''}" data-pfilt="all">Tất cả ${Object.values(counts).reduce((a, b) => a + b, 0)}</button>${QUAN_HE.filter((k) => counts[k]).map((k) => html`<button class="chip ${filt === k ? 'on' : ''}" data-pfilt="${k}">${k} ${counts[k]}</button>`)}</div>` : ''}
     ${!list.length ? html`<p class="empty big">${store.all('nguoi').length ? 'Không ai khớp.' : 'Chưa có ai. Bấm “＋ Người”, hoặc ở nút ＋ chọn “Ghi về người” mỗi khi biết thêm điều gì về ai đó.'}</p>`
-      : mode === 'can' ? (() => { const c = canLienLac(list); return c.length ? html`<p class="hint">Xếp theo mức "nguội": quá nhịp càng lâu càng lên đầu. Mở hồ sơ để xem câu hỏi thăm gợi ý.</p><div class="pp-grid">${c.map((x) => card(x.n))}</div>` : html`<p class="empty big">Không ai quá hạn liên lạc. Tốt lắm!</p>`; })()
-      : mode === 'vong' ? html`${VONG.map((v) => { const g = list.filter((n) => vongOf(n)?.k === v.k); return g.length ? html`<h4 class="ios-g">Vòng ${v.n} · ${v.ten} <small>${g.length} người · nhịp ~${v.nhip} ngày · ${v.kenh.toLowerCase()}</small></h4><div class="pp-grid">${g.map(card)}</div>` : ''; })}
-        ${(() => { const g = list.filter((n) => !vongOf(n)); return g.length ? html`<h4 class="ios-g">Chưa xếp vòng <small>${g.length} người · mở hồ sơ để chọn vòng</small></h4><div class="pp-grid">${g.map(card)}</div>` : ''; })()}`
-      : html`<div class="pp-grid">${list.map(card)}</div>`}
+      : mode === 'can' ? (() => { const c = canLienLac(list); return c.length ? html`<p class="hint">Xếp theo mức "nguội": quá nhịp càng lâu càng lên đầu. Mở hồ sơ để xem câu hỏi thăm gợi ý.</p><div class="pp-grid">${c.map((x) => cardW(x.n))}</div>` : html`<p class="empty big">Không ai quá hạn liên lạc. Tốt lắm!</p>`; })()
+      : mode === 'vong' ? html`${VONG.map((v) => { const g = list.filter((n) => vongOf(n)?.k === v.k); return g.length ? html`<h4 class="ios-g">Vòng ${v.n} · ${v.ten} <small>${g.length} người · nhịp ~${v.nhip} ngày · ${v.kenh.toLowerCase()}</small></h4><div class="pp-grid">${g.map(cardW)}</div>` : ''; })}
+        ${(() => { const g = list.filter((n) => !vongOf(n)); return g.length ? html`<h4 class="ios-g">Chưa xếp vòng <small>${g.length} người · mở hồ sơ để chọn vòng</small></h4><div class="pp-grid">${g.map(cardW)}</div>` : ''; })()}`
+      : html`<div class="pp-grid">${list.map(cardW)}</div>`}
     <p class="hint center">Chỉ lưu điều anh tự ghi. <a href="#/danh-ba">Đơn vị trực thuộc</a></p>`;
 }
 

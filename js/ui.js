@@ -81,8 +81,20 @@ export function errorToast(e) {
 }
 
 // ---------------- Bảng trượt (sheet) ----------------
+// Mở khung = thêm một bước vào lịch sử (cùng địa chỉ). Vuốt/bấm Back trên điện thoại chỉ đóng khung,
+// ở lại đúng mục đang xem, không nhảy sang tab trước đó. Đóng bằng nút thì lùi bước đã thêm.
+const SHEET_STATE = 'bnthSheet';
+let popSkip = false, backTimer = null;
+const sheetInHistory = () => !!(history.state && history.state[SHEET_STATE]);
+window.addEventListener('popstate', () => {
+  if (popSkip) { popSkip = false; return; }
+  const w = document.querySelector('.sheet-wrap:not(.closing)');
+  if (w) w._close?.({ fromPop: true });
+});
 export function openSheet(content, { title = '', onClose } = {}) {
-  closeSheet();
+  closeSheet({ swap: true });
+  clearTimeout(backTimer);
+  if (!sheetInHistory()) { try { history.pushState({ ...(history.state || {}), [SHEET_STATE]: 1 }, '', location.href); } catch (e) { /* bỏ qua */ } }
   const wrap = document.createElement('div');
   wrap.className = 'sheet-wrap';
   wrap.innerHTML = `<div class="sheet-backdrop"></div><section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -105,15 +117,23 @@ export function openSheet(content, { title = '', onClose } = {}) {
   };
   vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
   wrap.addEventListener('focusin', onFocus);
-  const close = () => { wrap.classList.add('closing'); setTimeout(() => wrap.remove(), 180); onClose?.(); document.removeEventListener('keydown', onKey); vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); };
+  const close = (o = {}) => {
+    if (wrap._closed) return; wrap._closed = true;
+    // Đóng bằng nút / chạm nền: lùi bước lịch sử của khung (trừ khi đang thay bằng khung khác)
+    if (!o.fromPop && !o.swap && sheetInHistory()) {
+      clearTimeout(backTimer);
+      // Chờ một nhịp: nếu ngay sau đó mở khung khác (sửa, nối…) thì giữ bước lịch sử cho khung mới
+      backTimer = setTimeout(() => { if (!document.querySelector('.sheet-wrap:not(.closing)')) { popSkip = true; history.back(); } }, 0);
+    }
+    wrap.classList.add('closing'); setTimeout(() => wrap.remove(), 180); onClose?.(); document.removeEventListener('keydown', onKey); vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  wrap.querySelector('.sheet-backdrop').onclick = close;
-  wrap.querySelector('[data-close]').onclick = close;
+  wrap.querySelector('.sheet-backdrop').onclick = () => close();
+  wrap.querySelector('[data-close]').onclick = () => close();
   document.addEventListener('keydown', onKey);
   document.body.appendChild(wrap);
   wrap._close = close;
   requestAnimationFrame(() => wrap.classList.add('open'));
-  return { el: wrap, body, close };
+  return { el: wrap, body, close: () => close() };
 }
 /** Ô tìm gõ tiếng Việt an toàn: chờ bộ gõ ghép dấu xong (Telex/VNI trên iPhone) rồi mới báo, có giãn cách. */
 export function onTyping(input, fn, ms = 160) {
@@ -123,7 +143,7 @@ export function onTyping(input, fn, ms = 160) {
   input.addEventListener('compositionend', () => { composing = false; fire(); });
   input.addEventListener('input', (e) => { if (composing || e.isComposing) return; fire(); });
 }
-export function closeSheet() { document.querySelector('.sheet-wrap')?._close?.(); }
+export function closeSheet(o) { document.querySelector('.sheet-wrap:not(.closing)')?._close?.(o); }
 
 // ---------------- Mảnh giao diện ----------------
 export function statusClass(s) {

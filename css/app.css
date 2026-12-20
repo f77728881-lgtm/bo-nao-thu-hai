@@ -2663,3 +2663,14 @@ html[data-theme="dark"] .note-sheet .sheet.nc-trang, html[data-skin] .note-sheet
 .ne-view h3, .ne-view h4 { line-height: 1.35; }
 .ne-view a { overflow-wrap: anywhere; }
 .ne-view blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 8px 8px 0; }
+/* Thanh dưới: chữ ngắn trên điện thoại hẹp để nhãn không dính/chồng nhau */
+.nav b i { font-style: normal; }
+.nav .nv-short { display: none; }
+@media (max-width: 759px) {
+  .nav a { min-width: 0; overflow: hidden; }
+  .nav a b { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: clip; }
+}
+@media (max-width: 430px) {
+  .nav .nv-full { display: none; } .nav .nv-short { display: inline; }
+}
+@media (max-width: 430px) { html[data-size="l"] .nav a b, html[data-size="xl"] .nav a b { font-size: .6rem; } }

@@ -92,6 +92,8 @@ function render() {
   // Liên kết từ Google Calendar: #/viec/V-xxx → mở bản ghi
   if (arg && store.schema()?.[route.replace('-', '_')] && route !== 'bang') {
     const table = route.replace('-', '_');
+    // Bỏ mã bản ghi khỏi địa chỉ: đóng khung (kể cả vuốt Back) thì về danh sách, không mở lại bản ghi
+    history.replaceState(history.state, '', '#/' + route);
     setTimeout(() => (table === 'ghi_chu' ? openNote(arg) : table === 'chuyen_di' ? openTrip(arg) : openRecord(table, arg)), 0);
   }
   const view = ROUTES[route] || ROUTES['hom-nay'];

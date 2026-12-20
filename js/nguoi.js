@@ -10,6 +10,8 @@ import { addPhotos } from './photos.js';
 import { ciPhotos, peoplePicker } from './places.js';
 import { isBoss, headExtra, bossSections, bindBoss, ptDetail, ptColors, ggLookup, ggLabel, saveContact, relHints } from './hoso.js';
 import { phongThuy } from './phongthuy.js';
+import { BEN, xepGiaDinh, doiTen, conThieu } from './giadinh.js';
+export { namXua } from './giadinh.js';
 import { personKetNoi, canLienLac, ttOf, VONG, vongOf, MUC_TEN, toiOf, hxLine } from './ketnoi_ui.js';
 
 const QUAN_HE = ['Gia đình', 'Họ hàng', 'Bạn bè', 'Đồng nghiệp', 'Sếp', 'Đối tác', 'Hàng xóm', 'Khác'];
@@ -22,8 +24,40 @@ const initials = (n) => { const w = String(n.ten_goi || n.ten || '?').trim().spl
 const notesOf = (id) => store.all('ghi_nho').filter((g) => (g.nguoi_ids || []).includes(id)).sort((a, b) => (String(a.ngay || a.created_at) < String(b.ngay || b.created_at) ? 1 : -1));
 const relsOf = (id) => store.all('quan_he').filter((q) => q.nguoi_id === id || q.voi_id === id);
 
-let filt = 'all', q = '', mode = 'vong';
-const MODES = [['vong', 'Theo vòng'], ['can', 'Cần liên lạc'], ['qh', 'Quan hệ']];
+let filt = 'all', q = '', mode = localStorage.getItem('bnth.pmode') || 'vong', gdBen = localStorage.getItem('bnth.gdBen') || 'Nhà mình';
+const MODES = [['gd', 'Gia đình'], ['vong', 'Theo vòng'], ['can', 'Cần liên lạc'], ['qh', 'Quan hệ']];
+
+// ---------------- Gia đình: theo bên (nội, ngoại…) và theo đời ----------------
+function gdHtml(list) {
+  const toi = toiOf();
+  const m = xepGiaDinh(store.all('nguoi'), store.all('quan_he'), toi?.id);
+  const ids = new Set(list.map((n) => n.id));
+  const mem = [...m.entries()].filter(([id]) => ids.has(id)).map(([id, x]) => ({ p: store.get('nguoi', id), x })).filter((y) => y.p);
+  const dem = (b) => mem.filter((y) => (y.x.ben || '') === b).length;
+  const chuaBen = mem.filter((y) => !y.x.ben);
+  const tabs = [...BEN.filter((b) => b !== 'Bên chồng' || dem(b)), ...(chuaBen.length ? [''] : [])];
+  const cur = tabs.includes(gdBen) ? gdBen : tabs[0];
+  const ds = mem.filter((y) => (y.x.ben || '') === cur);
+  const doiList = [...new Set(ds.map((y) => y.x.doi))].sort((a, b) => (a === null ? 1 : b === null ? -1 : b - a));
+  const row = ({ p, x }) => {
+    const tel = String(p.dien_thoai || '').split(/[,;/]/)[0].replace(/[^\d+]/g, '');
+    const thieu = conThieu(p);
+    const sub = [x.xung ? x.xung.charAt(0).toUpperCase() + x.xung.slice(1) : '', p.nam_sinh || (p.ngay_sinh || '').slice(0, 4), p.da_mat ? '✝' + (p.ngay_gio ? ' giỗ ' + p.ngay_gio + ' ÂL' : '') : '', p.chi, p.noi_o].filter(Boolean).join(' · ');
+    const card = html`<button class="pp-card gd-card ${p.da_mat ? 'gd-mat' : ''}" data-person="${p.id}">
+      <span class="pp-av av-${HUE[p.quan_he] || 'red'}">${initials(p)}</span>
+      <span class="pp-txt"><b>${goi(p)}</b>${sub ? html`<small>${sub}</small>` : ''}${thieu.length ? html`<em class="gd-thieu">còn thiếu: ${thieu.join(', ')}</em>` : ''}</span></button>`;
+    return tel && !p.da_mat ? html`<div class="pp-card-w">${card}<a class="pp-call" href="tel:${tel}" aria-label="Gọi ${goi(p)}">📞</a></div>` : card;
+  };
+  return html`
+    <div class="chips gd-ben">${tabs.map((b) => html`<button class="chip ${b === cur ? 'on' : ''}" data-gd-ben="${b}">${b || 'Chưa xếp bên'} ${b ? dem(b) : chuaBen.length}</button>`)}</div>
+    ${!mem.length ? html`<p class="empty big">Chưa có người thân. Bấm “＋ Người thân”, rồi trong hồ sơ chọn “Nối với người khác” (vd: … là bố của ${toi ? goi(toi) : 'anh'}).</p>`
+      : doiList.map((d) => html`<h4 class="ios-g">${d === null ? 'Chưa rõ đời' : doiTen(d)} <small>${ds.filter((y) => y.x.doi === d).length} người</small></h4>
+        <div class="pp-grid">${ds.filter((y) => y.x.doi === d).sort((a, b) => (+(a.p.nam_sinh || 9999)) - (+(b.p.nam_sinh || 9999))).map(row)}</div>`)}
+    ${(() => { const kn = store.all('ghi_nho').filter((g) => g.loai === 'Kỉ niệm').sort((a, b) => (String(a.ngay) < String(b.ngay) ? 1 : -1));
+      return html`<h4 class="ios-g">✨ Kỉ niệm gia đình <small>${kn.length}</small></h4>${kn.length ? html`<ol class="pf-tl gd-kn">${kn.slice(0, 5).map((g) => html`<li class="pf-kn-i"><time>${(g.ngay || '').slice(0, 10).split('-').reverse().join('/')} · ${(g.nguoi_ids || []).map((x) => goi(store.get('nguoi', x))).join(', ')}</time>${g.tieu_de ? html`<b class="pf-kn-h">${g.tieu_de}</b>` : ''}<p>${String(g.noi_dung || '').slice(0, 160)}${String(g.noi_dung || '').length > 160 ? '…' : ''}</p></li>`)}</ol>` : html`<p class="hint">Mở hồ sơ một con, chọn “✨ Kỉ niệm” để kể lại một khoảnh khắc. Hôm nay sẽ nhắc lại vào đúng ngày đó các năm sau.</p>`}`; })()}
+    <p class="gd-add"><button class="btn btn-ghost" data-gd-new>＋ Người thân ${cur ? '(' + cur.toLowerCase() + ')' : ''}</button></p>
+    <p class="hint">Nối người với người trong hồ sơ (“… là bố của …”, “… là em trai của …”): app tự suy ra bên nội/ngoại và đời, kể cả người không có số điện thoại. Ghi tay “Thuộc bên”, “Thế hệ” khi cần.</p>`;
+}
 export function peopleView() {
   const toi = toiOf();
   let list = store.all('nguoi').filter((n) => n.quan_he !== 'Bản thân');
@@ -51,7 +85,7 @@ export function peopleView() {
     ${strip}
     ${!toi ? html`<p class="hint kn-toi-hint">Thêm <button type="button" class="link" data-kn-toi>hồ sơ của anh</button> (năm sinh, giới tính) để xem hợp/xung tuổi với từng người.</p>` : ''}
     ${mode === 'qh' ? html`<div class="chips pp-filt"><button class="chip ${filt === 'all' ? 'on' : ''}" data-pfilt="all">Tất cả ${Object.values(counts).reduce((a, b) => a + b, 0)}</button>${QUAN_HE.filter((k) => counts[k]).map((k) => html`<button class="chip ${filt === k ? 'on' : ''}" data-pfilt="${k}">${k} ${counts[k]}</button>`)}</div>` : ''}
-    ${!list.length ? html`<p class="empty big">${store.all('nguoi').length ? 'Không ai khớp.' : 'Chưa có ai. Bấm “＋ Người”, hoặc ở nút ＋ chọn “Ghi về người” mỗi khi biết thêm điều gì về ai đó.'}</p>`
+    ${mode === 'gd' ? gdHtml(list) : !list.length ? html`<p class="empty big">${store.all('nguoi').length ? 'Không ai khớp.' : 'Chưa có ai. Bấm “＋ Người”, hoặc ở nút ＋ chọn “Ghi về người” mỗi khi biết thêm điều gì về ai đó.'}</p>`
       : mode === 'can' ? (() => { const c = canLienLac(list); return c.length ? html`<p class="hint">Xếp theo mức "nguội": quá nhịp càng lâu càng lên đầu. Mở hồ sơ để xem câu hỏi thăm gợi ý.</p><div class="pp-grid">${c.map((x) => cardW(x.n))}</div>` : html`<p class="empty big">Không ai quá hạn liên lạc. Tốt lắm!</p>`; })()
       : mode === 'vong' ? html`${VONG.map((v) => { const g = list.filter((n) => vongOf(n)?.k === v.k); return g.length ? html`<h4 class="ios-g">Vòng ${v.n} · ${v.ten} <small>${g.length} người · nhịp ~${v.nhip} ngày · ${v.kenh.toLowerCase()}</small></h4><div class="pp-grid">${g.map(cardW)}</div>` : ''; })}
         ${(() => { const g = list.filter((n) => !vongOf(n)); return g.length ? html`<h4 class="ios-g">Chưa xếp vòng <small>${g.length} người · mở hồ sơ để chọn vòng</small></h4><div class="pp-grid">${g.map(cardW)}</div>` : ''; })()}`
@@ -61,7 +95,9 @@ export function peopleView() {
 
 export function bindPeople(root, rerender) {
   root.querySelectorAll('[data-pfilt]').forEach((b) => b.addEventListener('click', () => { filt = b.dataset.pfilt; rerender(); }));
-  root.querySelectorAll('[data-pmode]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.pmode; if (mode !== 'qh') filt = 'all'; rerender(); }));
+  root.querySelectorAll('[data-pmode]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.pmode; localStorage.setItem('bnth.pmode', mode); if (mode !== 'qh') filt = 'all'; rerender(); }));
+  root.querySelectorAll('[data-gd-ben]').forEach((b) => b.addEventListener('click', () => { gdBen = b.dataset.gdBen; localStorage.setItem('bnth.gdBen', gdBen); rerender(); }));
+  root.querySelector('[data-gd-new]')?.addEventListener('click', () => openRecord('nguoi', null, { quan_he: 'Gia đình', vong: '1 · Ruột thịt', ...(gdBen ? { ben: gdBen } : {}) }));
   const s = root.querySelector('#people-search');
   s?.addEventListener('input', () => { q = s.value; const pos = s.selectionStart; rerender(); const n = document.getElementById('people-search'); n?.focus(); n?.setSelectionRange(pos, pos); });
   root.querySelectorAll('[data-person]').forEach((b) => b.addEventListener('click', () => openPerson(b.dataset.person)));
@@ -102,7 +138,7 @@ export function openPerson(id) {
   const n = store.get('nguoi', id); if (!n) return openRecord('nguoi', id);
   const box = document.createElement('div');
   box.className = 'pf';
-  let ftOpen = false, hints = [];
+  let ftOpen = false, hints = [], kn = null;
   const draw = () => {
     const p = store.get('nguoi', id) || n;
     const rels = relsOf(id).map((r) => r.nguoi_id === id
@@ -115,6 +151,9 @@ export function openPerson(id) {
     // Tên viết hoa trong ô Người thân ("con ông Nguyễn Văn Yên") mà chưa nối → gợi ý nối.
     const linkedNames = rels.map(({ other }) => fold(other?.ten || ''));
     hints = relHints(p.nguoi_than).filter((h) => !linkedNames.includes(fold(h.ten)));
+    // Con, cháu: ô ghi mặc định là Kỉ niệm
+    if (kn === null) { const gd = xepGiaDinh([p], store.all('quan_he'), toiOf()?.id).get(id); kn = !!gd && gd.doi !== null && gd.doi < 0; }
+    const knN = gn.filter((g) => g.loai === 'Kỉ niệm').length;
     box.innerHTML = html`
       <div class="pf-head"><span class="pp-av big av-${HUE[p.quan_he] || 'gray'}">${initials(p)}</span>
         <div><h3>${goi(p)}</h3>${p.ten_goi && p.ten_goi !== p.ten ? html`<small>${p.ten}</small>` : ''}
@@ -131,9 +170,11 @@ export function openPerson(id) {
         ${p.nguoi_than ? html`<li><div class="ios-row pf-free"><span class="ios-t">${p.nguoi_than}</span></div></li>` : ''}
         ${hints.map((h, i) => html`<li><button type="button" class="ios-row pf-hint" data-pf-hint="${i}"><span class="ios-ic">${icon('link')}</span><span class="ios-t">Nối: ${h.flip ? html`<b>${h.ten}</b> là ${h.la} của ${goi(p)}` : html`${goi(p)} là ${h.la} của <b>${h.ten}</b>`}<small>tìm trong Người quen và danh bạ Google</small></span><span class="ios-chev">›</span></button></li>`)}
         <li><button type="button" class="ios-row" data-pf-link><span class="ios-ic">${icon('link')}</span><span class="ios-t">Nối với người khác<small>vd: ${goi(p)} là bố của …</small></span></button></li></ul>
-      <h4 class="ios-g">Điều mới biết</h4>
-      <div class="pf-add"><textarea rows="2" placeholder="Vừa biết thêm gì về ${goi(p)}?"></textarea><div class="pf-add-row"><label class="btn btn-ghost sm">${icon('camera')}<input type="file" accept="image/*" multiple hidden></label><span class="pf-files"></span><span class="spacer"></span><button type="button" class="btn btn-primary" data-pf-note>Lưu</button></div></div>
-      ${gn.length ? html`<ol class="pf-tl">${gn.map((g) => html`<li><time>${g.ngay ? fmtDate(g.ngay) : ''}</time><p>${g.noi_dung}</p>${ciPhotos(g)}${(g.nguoi_ids || []).length > 1 ? html`<small>cùng ${(g.nguoi_ids || []).filter((x) => x !== id).map((x) => goi(store.get('nguoi', x))).join(', ')}</small>` : ''}<button type="button" class="link pf-del" data-pf-del="${g.id}">xóa</button></li>`)}</ol>` : ''}
+      <h4 class="ios-g">${kn ? '✨ Kỉ niệm' : 'Điều mới biết'}${knN ? html` <small>${knN} kỉ niệm</small>` : ''}</h4>
+      <div class="pf-add ${kn ? 'pf-kn' : ''}"><div class="seg pf-kind"><button type="button" class="${kn ? '' : 'on'}" data-pf-kind="0">Điều mới biết</button><button type="button" class="${kn ? 'on' : ''}" data-pf-kind="1">✨ Kỉ niệm</button></div>
+        ${kn ? html`<input class="pf-kn-t" placeholder="Tên kỉ niệm (vd: Lần đầu con tự đi xe đạp)"><label class="pf-kn-d">Ngày <input type="date" value="${today()}" max="${today()}"></label>` : ''}
+        <textarea rows="${kn ? 5 : 2}" placeholder="${kn ? 'Kể lại: chuyện gì, ở đâu, con nói gì, anh thấy thế nào… Sau này đọc lại sẽ quý.' : 'Vừa biết thêm gì về ' + goi(p) + '?'}"></textarea><div class="pf-add-row"><label class="btn btn-ghost sm">${icon('camera')}<input type="file" accept="image/*" multiple hidden></label><span class="pf-files"></span><span class="spacer"></span><button type="button" class="btn btn-primary" data-pf-note>Lưu</button></div></div>
+      ${gn.length ? html`<ol class="pf-tl">${gn.map((g) => html`<li class="${g.loai === 'Kỉ niệm' ? 'pf-kn-i' : ''}"><time>${g.loai === 'Kỉ niệm' ? '✨ ' + (g.ngay || '').slice(0, 10).split('-').reverse().join('/') : g.ngay ? fmtDate(g.ngay) : ''}</time>${g.tieu_de ? html`<b class="pf-kn-h">${g.tieu_de}</b>` : ''}<p>${g.noi_dung}</p>${ciPhotos(g)}${(g.nguoi_ids || []).length > 1 ? html`<small>cùng ${(g.nguoi_ids || []).filter((x) => x !== id).map((x) => goi(store.get('nguoi', x))).join(', ')}</small>` : ''}<button type="button" class="link pf-del" data-pf-del="${g.id}">xóa</button></li>`)}</ol>` : ''}
       ${met.length ? html`<h4 class="ios-g">Từng gặp ở</h4><ul class="ios-list">${met.slice(0, 10).map((c) => { const d = store.get('dia_diem', c.dia_diem_id); return html`<li><button type="button" class="ios-row" data-pf-open="dia_diem/${c.dia_diem_id}"><span class="ios-ic">${icon('place')}</span><span class="ios-t">${d ? d.ten : '?'}<small>${String(c.luc || '').slice(0, 10)}${c.ghi_chu ? ' · ' + c.ghi_chu : ''}</small></span></button></li>`; })}</ul>` : ''}
       ${pt || boss ? html`<details class="ft-box" ${ftOpen ? 'open' : ''}><summary><b>Phong thủy & thần số học</b>${pt ? html`<small>mệnh ${pt.menh.ten}</small>` : ''}</summary>${pt ? ptColors(pt) : ''}${ptDetail(p)}</details>` : ''}
       ${p.gap_lan_dau ? html`<p class="hint">Quen nhau: ${p.gap_lan_dau}</p>` : ''}
@@ -154,10 +195,12 @@ export function openPerson(id) {
     bindBoss(box, store.get('nguoi', id) || n, draw);
     const fi = box.querySelector('.pf-add input[type=file]');
     fi.onchange = () => { files.push(...fi.files); box.querySelector('.pf-files').textContent = files.length + ' ảnh'; };
+    box.querySelectorAll('[data-pf-kind]').forEach((b) => (b.onclick = () => { kn = b.dataset.pfKind === '1'; draw(); }));
     box.querySelector('[data-pf-note]').onclick = async () => {
       const t = box.querySelector('.pf-add textarea').value.trim(); if (!t) return;
+      const extra = kn ? { loai: 'Kỉ niệm', tieu_de: box.querySelector('.pf-kn-t')?.value.trim() || '', ngay: box.querySelector('.pf-kn-d input')?.value || today() } : {};
       try {
-        const g = await store.createRec('ghi_nho', { nguoi_ids: [id], ngay: today(), noi_dung: t });
+        const g = await store.createRec('ghi_nho', { nguoi_ids: [id], ngay: today(), noi_dung: t, ...extra });
         if (files.length && g) await addPhotos(g.id, files.splice(0), 'ghi_nho');
         draw();
       } catch (e) { errorToast(e); }

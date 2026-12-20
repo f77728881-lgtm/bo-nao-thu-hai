@@ -24,6 +24,7 @@ import * as weather from './weather.js';
 import { hrSubtitle, hrForSearch, answerHtml, hrHitsHtml } from './hr.js';
 import { financeSummary, tien } from './finance.js';
 import { deskCard } from './desk.js';
+import { namXua } from './giadinh.js';
 import { buoi as conBuoi, buoiRow as conRow, baiTap as conBaiTap, baiTapRow as conBtRow } from './lichcon.js';
 import { waitingCount } from './cho.js';
 const financeSub = () => { const s = financeSummary(today().slice(0, 7)); return store.all('danh_muc').length ? `tháng này chi ${tien(s.chi)}${s.cho_duyet ? ' · ' + s.cho_duyet + ' chờ duyệt' : ''}` : 'thu chi, ngân sách'; };
@@ -135,6 +136,7 @@ export function todayView() {
       <aside class="today-rail" aria-label="Cá nhân">
         ${!off ? o(5, learnCard()) : ''}
         ${o(5, todayReadCard())}
+        ${o(5, namXuaCard(t))}
         ${o(6, leCard(gToday))}
         ${!off ? html`${o(7, upcomingTripCard())}${o(7, goiYCard())}${o(8, habitStrip())}` : ''}
       </aside>
@@ -713,4 +715,11 @@ export function lunarDetail(ymd) {
     <h4>Nên tránh</h4><p>${l.tranh}</p>
     <p class="hint">Theo lịch vạn niên truyền thống (ngày/giờ hoàng đạo theo 12 thần, 12 trực). Mỗi sách lịch có thể ghi hơi khác, chỉ để tham khảo.</p>
   </div>`;
+}
+
+/** Ngày này năm xưa: kỉ niệm (ghi về người, loại Kỉ niệm) cùng ngày ở các năm trước. */
+function namXuaCard(t) {
+  const ds = namXua(store.all('ghi_nho'), t);
+  if (!ds.length) return '';
+  return html`<section class="card nx-card"><h3>✨ Ngày này năm xưa</h3><ul class="list">${ds.slice(0, 3).map(({ g, nam }) => html`<li class="row"><button type="button" class="row-main" data-nx-go="${(g.nguoi_ids || [])[0] || ''}"><span class="row-title">${nam} năm trước${g.tieu_de ? ' · ' + g.tieu_de : ''}</span><span class="row-meta">${(g.nguoi_ids || []).map((x) => store.get('nguoi', x)?.ten_goi || store.get('nguoi', x)?.ten || '').join(', ')} — ${String(g.noi_dung || '').slice(0, 120)}</span></button></li>`)}</ul></section>`;
 }

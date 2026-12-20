@@ -199,7 +199,7 @@ document.addEventListener('click', async (e) => {
     if (tip.matches('[data-ask-tip-off]')) { localStorage.setItem('bnth.askTip', today()); tip.closest('.ask-tip')?.remove(); return; }
     searchQ = tip.dataset.askGo; location.hash = '#/tim'; return;
   }
-  const t = e.target.closest('[data-top-add],[data-cal-layer],[data-doc-area],[data-rm-goto],[data-ask-open],[data-market],[data-rc],[data-read-start],[data-read-pages],[data-weather],[data-habit-new],[data-chain],[data-weekly],[data-habit-mini],[data-today-tab],[data-stat],[data-weather-loc],[data-flash],[data-review],[data-habit-toggle],[data-session],[data-trip],[data-lunar],[data-toggle-task],[data-open],[data-new],[data-task-mode],[data-doc-filter],[data-cal-day],[data-cal-nav],[data-cal-today],#sync-status,#fab,[data-nav-plus]');
+  const t = e.target.closest('[data-nx-go],[data-top-add],[data-cal-layer],[data-doc-area],[data-rm-goto],[data-ask-open],[data-market],[data-rc],[data-read-start],[data-read-pages],[data-weather],[data-habit-new],[data-chain],[data-weekly],[data-habit-mini],[data-today-tab],[data-stat],[data-weather-loc],[data-flash],[data-review],[data-habit-toggle],[data-session],[data-trip],[data-lunar],[data-toggle-task],[data-open],[data-new],[data-task-mode],[data-doc-filter],[data-cal-day],[data-cal-nav],[data-cal-today],#sync-status,#fab,[data-nav-plus]');
   if (!t) return;
   if (t.closest('.sheet') && !t.matches('[data-toggle-task], .lk')) return; // trong biểu mẫu tự xử lý (trừ liên kết “Liên quan”)
   if (t.matches('[data-toggle-task]')) {
@@ -247,6 +247,7 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (t.matches('[data-open]')) { openTarget(t.dataset.open, !!t.closest('.sheet')); return; }
+  if (t.matches('[data-nx-go]')) { if (t.dataset.nxGo) openPerson(t.dataset.nxGo); return; }
   if (t.matches('[data-today-tab]')) { V.setTodayTab(t.dataset.todayTab); render(); return; }
   if (t.matches('[data-stat]')) { V.setStatFilter(t.dataset.stat); render(); return; }
   if (t.matches('[data-weather-loc]')) { if (/hiện tại/.test(t.textContent)) weather.useCurrentPosition(); else weather.useDefault(); closeSheet(); toast('Đang cập nhật thời tiết…'); return; }

@@ -2628,3 +2628,17 @@ body.ep-on { overflow: hidden; }
 .pf-kn-i time { color: #d08a00; }
 .pf-kn-h { display: block; margin: 2px 0; }
 .nx-card h3 { margin-bottom: 4px; }
+
+/* ---------- Chống tràn ngang trên điện thoại ----------
+   Một chữ dài làm trang rộng hơn màn hình → iPhone thu nhỏ trang, thanh dưới không sát đáy (hở). */
+html { overflow-x: hidden; overflow-x: clip; }
+body { overflow-wrap: break-word; }
+main, .sheet-body, .card, .row, .pp-card, .ios-row { overflow-wrap: anywhere; }
+[class*="grid"] > *, .pp-card-w, .pp-card, .pp-txt, .row-main, .ios-t { min-width: 0; }
+.pp-txt { flex: 1; }
+.pp-card { width: 100%; }
+img, video, canvas, iframe, pre { max-width: 100%; }
+pre { white-space: pre-wrap; }
+/* Bảng trượt: dvh = chiều cao thật đang thấy (Safari có thanh công cụ) */
+.sheet { max-height: 92vh; max-height: 92dvh; }
+@media (max-width: 759px) { .sheet { max-height: min(92dvh, 92%); } }

@@ -2674,3 +2674,27 @@ html[data-theme="dark"] .note-sheet .sheet.nc-trang, html[data-skin] .note-sheet
   .nav .nv-full { display: none; } .nav .nv-short { display: inline; }
 }
 @media (max-width: 430px) { html[data-size="l"] .nav a b, html[data-size="xl"] .nav a b { font-size: .6rem; } }
+
+/* ---------- Rà soát UI 2.55.2: vùng bấm ≥ 44px, chữ tối thiểu 11px, tương phản ---------- */
+/* Nút nhỏ giữ nguyên hình nhưng vùng bấm nở ra quanh nó (không đổi bố cục) */
+.check, .hb-mini, .linklike, .link, .kn-name, .sync-status, .icon-btn.sm, .ask-ok { position: relative; }
+.check::after { content: ""; position: absolute; left: 50%; top: 50%; width: 34px; height: 44px; transform: translate(-50%, -50%); }
+.hb-mini::after, .sync-status::after, .icon-btn.sm::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+.linklike::after, .link::after, .kn-name::after { content: ""; position: absolute; inset: -12px -4px; }
+@media (pointer: coarse) {
+  .seg button, .seg a, .chip { padding-top: 8px; padding-bottom: 8px; }
+  .hb-mini { padding: 2px 8px; }
+}
+main input[type="checkbox"], main input[type="radio"], .sheet input[type="checkbox"], .sheet input[type="radio"] { width: 20px; height: 20px; accent-color: var(--primary); flex: none; }
+/* Chữ phụ không nhỏ hơn 11px */
+.dlunar, .hd-mark, .lc-chip small, .mbar small, .hb-day small, .hb-avg small, .ks-tag, .rd-day small { font-size: max(0.6875rem, 11px); }
+/* Chữ trắng trên nền cam / xanh lá sáng khó đọc: dùng chữ tối */
+.inbox-now .card-title .count { color: #241300; }
+.ask-ok.on { color: #052e1b; }
+/* Tiêu đề thẻ không gãy đôi: phần phụ xuống dòng thay vì bẻ tiêu đề */
+.desk .card-title { flex-wrap: wrap; white-space: nowrap; row-gap: 2px; }
+.desk .desk-sub { white-space: normal; margin-left: 0; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

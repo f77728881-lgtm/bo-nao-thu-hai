@@ -10,6 +10,10 @@ import { mdNote, mdInline, mdPlain, wrapSel, prefixLines, htmlToMd, richCmd, fix
 import { relatedHtml } from './links.js';
 import { docNhap, luuNhap, xoaNhap, theoDoiNhap } from './nhap.js';
 import { capTrung, moSoSanh } from './trung.js';
+import { chiMuc, veLienKet, batGoiY } from './goiylk.js';
+import { boNgoac, ganNhat, tenGhiChu, tenSach } from './lienket.js';
+import { moPhienBan } from './phienban.js';
+import { dsBoLoc, docDK, khop, moTa, moBoLoc } from './boloc.js';
 import { PROMPT_LABEL, isPrompt, promptCardExtra, usePrompt, addStarterPrompts, promptPlain, promptVars } from './prompts.js';
 
 export const MAIN_LABELS = [
@@ -117,6 +121,20 @@ const isChecklist = (n) => ((L) => (L.length ? L.every((l) => l.done !== null) :
 const mucTu = (text) => parseChecklist(text).filter((l) => l.done !== null || l.text.trim()).map((l) => ({ done: !!l.done, text: l.text }));
 const toChecklistText = (items) => items.filter((i) => i.text.trim() || i.done).map((i) => `- [${i.done ? 'x' : ' '}] ${i.text}`).join('\n');
 
+// ---------------- Bộ lọc lưu sẵn: tab "@bl:<mã>" ----------------
+const BL = '@bl:';
+const locTheo = (notes, d) => notes.filter((n) => (d.loai || !isPrompt(n)) && khop(n, d, paraOf));
+const boLocCua = (t) => { const r = t.startsWith(BL) ? store.get('bo_loc', t.slice(BL.length)) : null; return r && !r.archived ? r : null; };
+const doiTab = (t) => { tab = t; query = ''; veDau(); localStorage.setItem('bnth.noteTab', t); };
+function suaBoLoc(id, rerender, dau) {
+  moBoLoc(id, {
+    dau, para: PARA, noi: paraOf, loai: ['Ghi chú', 'Checklist', 'Liên kết', 'Biên bản họp', 'Kiến thức', KHOI, CAU_HOI],
+    chuDe: [...new Set(store.all('ghi_chu').filter((n) => !isPrompt(n)).flatMap(extraLabels))].sort((a, b) => a.localeCompare(b, 'vi')),
+    notes: () => store.all('ghi_chu').filter((n) => !isPrompt(n)),
+    xong: (ma) => { doiTab(BL + ma); rerender(); }, xoa: () => { doiTab('all'); rerender(); }
+  });
+}
+
 // ---------------- Màn danh sách ----------------
 function visibleNotes() {
   let notes = store.all('ghi_chu');
@@ -129,6 +147,9 @@ function visibleNotes() {
     notes = notes.filter((n) => n.loai === KHOI);
   } else if (tab === CH_TAB) {
     notes = notes.filter((n) => n.loai === CAU_HOI);
+  } else if (tab.startsWith(BL)) {
+    const d = docDK(store.get('bo_loc', tab.slice(BL.length)));
+    notes = locTheo(notes, d);
   } else if (tab !== 'all') {
     notes = notes.filter((n) => !isPrompt(n) && !isSpecial(n) && (PARA_KEYS.includes(tab) ? paraOf(n) === tab : (n.nhan || []).includes(tab)));
   }
@@ -194,11 +215,11 @@ function whenShort(iso) {
 }
 /** Dòng xem trước: dòng chữ đầu tiên khác tiêu đề (bỏ dấu checklist, **, ==). */
 function previewOf(n) {
-  const lines = String(n.tom_tat || n.noi_dung || '').split('\n').map((l) => l.replace(/^\s*[-*]\s*\[( |x|X)\]\s?/, '').replace(/\*\*|==/g, '').trim()).filter(Boolean);
+  const lines = boNgoac(n.tom_tat || n.noi_dung).split('\n').map((l) => l.replace(/^\s*[-*]\s*\[( |x|X)\]\s?/, '').replace(/\*\*|==/g, '').trim()).filter(Boolean);
   const title = (n.tieu_de || '').trim();
   return (lines.find((l) => l !== title) || (n.url ? n.url.replace(/^https?:\/\//, '') : '') || (n.anh?.length ? `${n.anh.length} ảnh` : 'Không có văn bản thêm')).slice(0, 140);
 }
-const titleOf = (n) => (n.tieu_de || '').trim() || String(n.noi_dung || '').split('\n').map((l) => l.replace(/^\s*[-*]\s*\[( |x|X)\]\s?/, '').replace(/\*\*|==/g, '').trim()).find(Boolean) || (n.url ? 'Liên kết' : 'Ghi chú mới');
+const titleOf = (n) => (n.tieu_de || '').trim() || boNgoac(n.noi_dung).split('\n').map((l) => l.replace(/^\s*[-*]\s*\[( |x|X)\]\s?/, '').replace(/\*\*|==/g, '').trim()).find(Boolean) || (n.url ? 'Liên kết' : 'Ghi chú mới');
 
 function noteRow(n) {
   const pend = n._pending ? ' is-pending' : '';
@@ -232,7 +253,8 @@ function folders() {
   ];
   const dem = new Map(); plain.forEach((n) => new Set(extraLabels(n)).forEach((o) => dem.set(o, (dem.get(o) || 0) + 1)));
   const topics = [...dem].map(([o, n]) => ({ key: o, name: o, ic: 'list', n, topic: true, f: fold(o) })).sort((a, b) => a.f.localeCompare(b.f));
-  return { list, topics };
+  const loc = dsBoLoc().map((r) => ({ key: BL + r.id, name: r.ten, ic: 'search', n: locTheo(all, docDK(r)).length }));
+  return { list, topics, loc };
 }
 
 // Chỉ vẽ phần đang nhìn: 60 dòng đầu, cuộn gần hết thì vẽ thêm.
@@ -241,8 +263,10 @@ let soHien = MOI_LUOT;
 const veDau = () => { soHien = MOI_LUOT; };
 
 export function notesView() {
-  const { list, topics } = folders();
-  const cur = [...list, ...topics].find((f) => f.key === tab) || list[1];
+  // Bộ lọc vừa bị xóa (ở đây hoặc máy khác): về Tất cả.
+  if (tab.startsWith(BL) && store.schema()?.bo_loc && store.getState().lastSync && !boLocCua(tab)) doiTab('all');
+  const { list, topics, loc } = folders(), bl = !query && boLocCua(tab);
+  const cur = [...list, ...loc, ...topics].find((f) => f.key === tab) || list[1];
   const notes = visibleNotes();
   const xep = [...notes.filter((n) => n.ghim), ...notes.filter((n) => !n.ghim)].slice(0, soHien);
   const pinned = xep.filter((n) => n.ghim), con = notes.length - xep.length;
@@ -253,6 +277,7 @@ export function notesView() {
     <aside class="nx-folders">
       <h2>Thư mục</h2>
       ${list.map((f) => html`${f.sep ? html`<h3>Loại đặc biệt</h3>` : ''}<button class="nx-f ${tab === f.key && !query ? 'on' : ''}" data-note-tab="${f.key}">${icon(f.ic)}<span>${f.name}</span><em>${f.n}</em></button>`)}
+      <h3>Bộ lọc của anh</h3>${loc.map((f) => html`<button class="nx-f ${tab === f.key && !query ? 'on' : ''}" data-note-tab="${f.key}">${icon(f.ic)}<span>${f.name}</span><em>${f.n}</em></button>`)}<button class="nx-f nx-f-moi" data-bl-moi>${icon('plus')}<span>Bộ lọc mới</span></button>
       ${topics.length ? html`<h3>Chủ đề</h3>${topics.map((f) => html`<button class="nx-f small ${tab === f.key && !query ? 'on' : ''}" data-note-tab="${f.key}">${icon('list')}<span>${f.name}</span><em>${f.n}</em></button>`)}` : ''}
     </aside>
     <section class="nx-main">
@@ -261,6 +286,7 @@ export function notesView() {
         <select class="nx-sel" data-note-folder aria-label="Thư mục">
         <optgroup label="Nơi xếp (PARA)">${list.filter((f) => !f.sp).map((f) => html`<option value="${f.key}" ${tab === f.key ? raw('selected') : ''}>${f.name} (${f.n})</option>`)}</optgroup>
         <optgroup label="Loại đặc biệt">${list.filter((f) => f.sp).map((f) => html`<option value="${f.key}" ${tab === f.key ? raw('selected') : ''}>${f.name} (${f.n})</option>`)}</optgroup>
+        <optgroup label="Bộ lọc của anh">${loc.map((f) => html`<option value="${f.key}" ${tab === f.key ? raw('selected') : ''}>${f.name} (${f.n})</option>`)}<option value="@bl+">＋ Bộ lọc mới…</option></optgroup>
         ${topics.length ? html`<optgroup label="Chủ đề">${topics.map((f) => html`<option value="${f.key}" ${tab === f.key ? raw('selected') : ''}>${f.name} (${f.n})</option>`)}</optgroup>` : ''}
       </select>
 
@@ -272,7 +298,8 @@ export function notesView() {
       <input class="nx-search" type="search" id="note-search" placeholder="Tìm kiếm" aria-label="Tìm trong ghi chú" autocomplete="off" autocorrect="off" spellcheck="false">
       <div class="nx-results">
       ${hint && !query ? html`<p class="nx-hint">${hint}${tab === PROMPT_LABEL ? html` <button class="link" data-prompt-starter>Thêm bộ prompt mẫu</button>` : ''}</p>` : ''}
-      ${query ? html`<p class="nx-hint">${notes.length} ghi chú khớp “${query}”.</p>` : ''}
+      ${query ? html`<p class="nx-hint">${notes.length} ghi chú khớp “${query}”. <button class="link" data-bl-tu-tim>Lưu thành bộ lọc</button></p>` : ''}
+      ${bl ? html`<p class="nx-hint">${moTa(docDK(bl), paraName)} <button class="link" data-bl-sua="${bl.id}">Sửa bộ lọc</button></p>` : ''}
       ${pinned.length ? html`<h4 class="nx-g">Đã ghim</h4><ul class="nx-list">${pinned.map(noteRow)}</ul>` : ''}
       ${groups.map((G) => html`<h4 class="nx-g">${G.g}</h4><ul class="nx-list">${G.items.map(noteRow)}</ul>`)}
       ${con > 0 ? html`<button class="btn btn-ghost nx-them" data-nx-them>Xem thêm ${con} ghi chú</button>` : ''}
@@ -285,10 +312,15 @@ export function notesView() {
 }
 
 // ---------------- Thao tác trên danh sách ----------------
+/** Qua luồng mở chung để bấm liên kết trong ghi chú rồi còn "‹ Quay lại" được. */
+const moTuDanhSach = (id) => document.dispatchEvent(new CustomEvent('bnth-open', { detail: 'ghi_chu/' + id }));
 export function bindNotes(root, rerender) {
   root.querySelectorAll('[data-note-tab]').forEach((b) => b.addEventListener('click', () => {
     tab = b.dataset.noteTab; query = ''; veDau(); localStorage.setItem('bnth.noteTab', tab); rerender();
   }));
+  root.querySelectorAll('[data-bl-moi]').forEach((b) => b.addEventListener('click', () => suaBoLoc(null, rerender)));
+  root.querySelector('[data-bl-sua]')?.addEventListener('click', (e) => suaBoLoc(e.currentTarget.dataset.blSua, rerender));
+  root.querySelector('[data-bl-tu-tim]')?.addEventListener('click', () => suaBoLoc(null, rerender, { chu: query }));
   const s = root.querySelector('#note-search');
   if (s) {
     s.value = query;
@@ -302,15 +334,19 @@ export function bindNotes(root, rerender) {
     const io = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) mo(); }, { rootMargin: '600px' });
     io?.observe(them); them.addEventListener('click', mo);
   }
-  root.querySelectorAll('[data-note-new]').forEach((b) => b.addEventListener('click', () => openNote(null, { checklist: b.hasAttribute('data-note-new-check') })));
-  root.querySelector('[data-note-folder]')?.addEventListener('change', (e) => { tab = e.target.value; query = ''; veDau(); localStorage.setItem('bnth.noteTab', tab); rerender(); });
+  root.querySelectorAll('[data-note-new]').forEach((b) => b.addEventListener('click', () => {
+    const r = boLocCua(tab), d = r ? docDK(r) : {}, defaults = {}; // đang xem bộ lọc: ghi chú mới mang sẵn dự án, nhãn của bộ lọc
+    if (!query) { if (d.du_an_id) defaults.du_an_id = d.du_an_id; if (d.nhan) defaults.nhan = d.nhan; }
+    openNote(null, { checklist: b.hasAttribute('data-note-new-check'), defaults });
+  }));
+  root.querySelector('[data-note-folder]')?.addEventListener('change', (e) => { if (e.target.value === '@bl+') { e.target.value = tab; suaBoLoc(null, rerender); return; } tab = e.target.value; query = ''; veDau(); localStorage.setItem('bnth.noteTab', tab); rerender(); });
   root.querySelectorAll('[data-note]').forEach((el) => {
     el.addEventListener('click', (e) => {
       if (e.target.closest('button,a')) return;
       document.querySelectorAll('.nx-row.on').forEach((x) => x.classList.remove('on')); el.classList.add('on');
-      openNote(el.dataset.note);
+      moTuDanhSach(el.dataset.note);
     });
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') openNote(el.dataset.note); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) moTuDanhSach(el.dataset.note); });
   });
   root.querySelectorAll('.note [data-photo]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openPhoto(b.dataset.photo, b.dataset.noteOf); }));
   root.querySelectorAll('[data-note-check]').forEach((b) => b.addEventListener('click', async (e) => {
@@ -372,7 +408,7 @@ export function bindNotes(root, rerender) {
 }
 
 // ---------------- Trình soạn (tự lưu khi đóng, như Keep) ----------------
-export function openNote(id, { checklist = false, defaults = {}, nhap = null } = {}) {
+export function openNote(id, { checklist = false, defaults = {}, nhap = null, lui = null } = {}) {
   closeSheet({ swap: true }); // khung đang mở (nếu có) lưu và dọn nháp của nó trước
   let n = id ? store.get('ghi_chu', id) : null;
   // Phần viết dở của lần trước (app bị tắt giữa chừng).
@@ -394,7 +430,7 @@ export function openNote(id, { checklist = false, defaults = {}, nhap = null } =
     noi_dung: n?.noi_dung || defaults.noi_dung || '',
     mau: n?.mau || 'Trắng',
     ghim: !!n?.ghim,
-    nhan: n ? [...(n.nhan || [])] : [startLabel],
+    nhan: n ? [...(n.nhan || [])] : [startLabel, ...(defaults.nhan || [])],
     url: n?.url || '',
     checklist: n ? isChecklist(n) : checklist,
     loai: n?.loai && (n.loai !== 'Checklist' || !isChecklist(n)) ? n.loai : (tab === KHOI_TAB ? KHOI : tab === CH_TAB ? CAU_HOI : defaults.loai || 'Ghi chú'),
@@ -425,7 +461,7 @@ export function openNote(id, { checklist = false, defaults = {}, nhap = null } =
     const stamp = n?.updated_at ? new Date(new Date(n.updated_at).getTime() + 7 * 3600e3).toISOString() : '';
     box.innerHTML = html`
       <div class="ne-top">
-        <button class="ne-back" data-done aria-label="Quay lại">‹ Ghi chú</button>
+        <button class="ne-back" data-done aria-label="Quay lại">‹ ${lui ? 'Quay lại' : 'Ghi chú'}</button>
         <span class="spacer"></span>
         <button class="ne-ib" data-copy title="Sao chép nội dung" aria-label="Sao chép">${icon('upload')}</button>
         <button class="ne-ib" data-pop="more" title="Thêm" aria-label="Thêm">${icon('dots')}</button>
@@ -433,6 +469,7 @@ export function openNote(id, { checklist = false, defaults = {}, nhap = null } =
         <div class="ne-pop" data-popbox="more" hidden>
           <button data-pin>${icon('pin')} ${st.ghim ? 'Bỏ ghim' : 'Ghim'}</button>
           ${n ? html`<button data-totask>${icon('task')} Tạo việc từ ghi chú</button>` : ''}
+          ${n && !n.id.startsWith('tmp-') ? html`<button data-phien-ban>${icon('clock')} Lịch sử phiên bản</button>` : ''}
           ${st.nhan.includes(PROMPT_LABEL) ? html`<button data-addvar>{ } Chèn chỗ trống</button>` : ''}
           ${n ? html`<button class="danger" data-trash>${icon('trash')} Xóa ghi chú</button>` : ''}
         </div>
@@ -446,10 +483,11 @@ export function openNote(id, { checklist = false, defaults = {}, nhap = null } =
             <li class="ne-add"><span>＋</span><input class="ne-new" placeholder="Thêm mục" enterkeyhint="next"></li></ul>`
         : st.editing
           ? html`${st.showSum || st.tom_tat ? html`<div class="ne-sumtop"><label>Tóm tắt (lớp 4) · 1–3 dòng bằng lời của anh</label><textarea class="ne-sum" rows="2" placeholder="Ý chính của ghi chú này là…">${st.tom_tat}</textarea></div>` : ''}${st.nhan.includes(PROMPT_LABEL) ? html`<textarea class="ne-body" placeholder="Ghi chú…" rows="10">${st.noi_dung}</textarea>` : html`<div class="ne-rich" contenteditable="true" spellcheck="true" data-ph="Ghi chú…" role="textbox" aria-multiline="true">${raw(String(st.noi_dung || '').trim() ? mdNote(st.noi_dung) : '')}</div>`}`
-          : html`${st.tom_tat ? html`<div class="ne-sumcard"><span class="ne-sumlab">Tóm tắt</span>${raw(mdInline(st.tom_tat))}</div>` : ''}<div class="ne-view" data-edit title="Chạm để sửa">${raw(mdNote(st.noi_dung))}</div>`}
+          : html`${st.tom_tat ? html`<div class="ne-sumcard"><span class="ne-sumlab">Tóm tắt</span>${raw(mdInline(st.tom_tat, veLienKet))}</div>` : ''}<div class="ne-view" data-edit title="Chạm để sửa">${raw(mdNote(st.noi_dung, veLienKet))}</div>`}
       <div class="ne-photos">${stripHtml(n ? store.get('ghi_chu', n.id) || n : null, { editable: true })}</div>
       ${st.place === INBOX && n ? html`${suggestProjects({ ...n, tieu_de: st.tieu_de, noi_dung: st.noi_dung }).map((d) => html`<button class="n-suggest" data-place-proj="${d.id}">Gợi ý: xếp vào 📁 ${d.ten}</button>`)}` : ''}
-      ${n ? relatedHtml('ghi_chu', { ...(store.get('ghi_chu', n.id) || n), du_an_id: st.du_an_id, linh_vuc_id: st.linh_vuc_id }) : ''}
+      ${n ? relatedHtml('ghi_chu', { ...(store.get('ghi_chu', n.id) || n), noi_dung: st.noi_dung, du_an_id: st.du_an_id, linh_vuc_id: st.linh_vuc_id }) : ''}
+      ${n ? html`<div class="ne-gan"></div>` : ''}
       <details class="ne-more" ${!n || st.place === '@du_an' && !st.du_an_id || st.place === '@linh_vuc' && !st.linh_vuc_id ? 'open' : ''}>
         <summary>${icon('folder')} <b>${placeTxt}</b>${topics.length ? ` · ${topics.join(', ')}` : ''}<span class="spacer"></span><small>Lớp ${layer(st)} · sắp xếp ▾</small></summary>
         <div class="ne-row ne-para"><span class="ne-lab">Xếp vào</span>${PARA.map((l) => html`<button class="chip ${st.place === l.key ? 'on' : ''}" data-place="${l.key}">${icon(l.ic)} ${l.name}</button>`)}</div>
@@ -467,7 +505,7 @@ export function openNote(id, { checklist = false, defaults = {}, nhap = null } =
       <div class="ne-bar">
         ${!st.checklist && st.editing ? html`<div class="ne-fmt" role="toolbar" aria-label="Định dạng">
           <button data-wrap="**" title="Đậm (lớp 2)"><b>B</b></button><button data-wrap="_" title="Nghiêng"><i>I</i></button><button data-wrap="++" title="Gạch chân"><u>U</u></button><button data-wrap="~~" title="Gạch ngang"><s>S</s></button><button data-wrap="==" title="Tô sáng (lớp 3)"><mark class="ne-hl">A</mark></button>
-          <span class="ne-sep"></span><button data-pre="# " title="Tiêu đề">H</button><button data-pre="- " title="Gạch đầu dòng">•</button><button data-pre="1. " title="Đánh số">1.</button><button data-pre="- [ ] " title="Ô tích">☐</button><button data-pre="> " title="Trích dẫn">❝</button>
+          <span class="ne-sep"></span><button data-pre="# " title="Tiêu đề">H</button><button data-pre="- " title="Gạch đầu dòng">•</button><button data-pre="1. " title="Đánh số">1.</button><button data-pre="- [ ] " title="Ô tích">☐</button><button data-pre="> " title="Trích dẫn">❝</button>${st.nhan.includes(PROMPT_LABEL) ? '' : html`<button data-lk title="Liên kết tới ghi chú khác (gõ [[)" aria-label="Liên kết ghi chú">${icon('link')}</button>`}
           <span class="ne-sep"></span><button class="ne-sumbtn ${st.showSum || st.tom_tat ? 'on' : ''}" data-sum title="Tóm tắt ý chính (lớp 4)">Tóm tắt</button></div>` : ''}
         <div class="ne-pop up wide" data-popbox="ai" hidden>${n && (st.noi_dung || '').trim() ? raw(String(askBox('ghi_chu', { ...n, tieu_de: st.tieu_de, noi_dung: st.noi_dung }).__raw || '').replace('<details class="ask-box">', '<details class="ask-box" open>')) : html`<p class="hint">Viết vài dòng rồi nhờ Claude tóm tắt, tách việc, soạn văn bản…</p>`}</div>
         ${!st.checklist && !st.editing ? html`<button class="ne-ib" data-edit title="Sửa" aria-label="Sửa">${icon('pen')}</button>` : ''}
@@ -514,7 +552,20 @@ export function openNote(id, { checklist = false, defaults = {}, nhap = null } =
     return { st: s, items: its };
   }
 
+  /** Gợi ý ghi chú liên quan: tính lúc máy rảnh, sau khi khung đã hiện. */
+  function veGan() {
+    const cho = box.querySelector('.ne-gan'); if (!cho || isPrompt({ nhan: st.nhan })) return;
+    (window.requestIdleCallback || ((f) => setTimeout(f, 60)))(() => {
+      if (!cho.isConnected || closing) return;
+      const nay = { ...(store.get('ghi_chu', n.id) || n), noi_dung: st.noi_dung, tieu_de: st.tieu_de }, I = chiMuc();
+      const bo = new Set([...I.toi(nay), ...I.nguoc(n.id).map((x) => x.n)].map((x) => x.id));
+      const ds = ganNhat(store.all('ghi_chu').filter((x) => !isPrompt(x) && !x.ban_trung_cua), nay, { bo, ban: store.getState().ban });
+      cho.innerHTML = ds.length ? html`<section class="sub related"><h4>Có thể liên quan</h4><ul class="lk-list">${ds.map(({ n: m, cum }) => html`<li class="gan"><button type="button" class="lk" data-open="ghi_chu/${m.id}"><span class="lk-ic">${icon('note')}</span><span class="lk-t">${tenGhiChu(m) || 'Ghi chú'}<small>cùng nhắc “${cum.join('”, “')}”</small></span></button>${st.checklist || I.tim(tenGhiChu(m))?.id !== m.id ? '' : html`<button type="button" class="btn btn-ghost sm" data-gan="${m.id}">Liên kết</button>`}</li>`)}</ul></section>`.__raw : '';
+    });
+  }
+
   function wire() {
+    veGan();
     const body = box.querySelector('.ne-body');
     if (body) { const grow = () => { body.style.height = 'auto'; body.style.height = Math.min(body.scrollHeight + 2, window.innerHeight * 0.55) + 'px'; }; body.addEventListener('input', grow); grow(); }
     box.querySelectorAll('[data-place]').forEach((b) => b.onclick = () => { collect(); st.place = b.dataset.place; render(); });
@@ -555,6 +606,7 @@ export function openNote(id, { checklist = false, defaults = {}, nhap = null } =
       // Dán: chỉ lấy chữ thường (tránh mang định dạng lạ từ web/Word)
       rich.addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text/plain'); if (t == null) return; e.preventDefault(); document.execCommand('insertText', false, t); });
     }
+    const lkb = box.querySelector('[data-lk]'); if (lkb) { lkb.onmousedown = (e) => e.preventDefault(); lkb.onclick = (e) => { e.stopPropagation(); goiY.bam(); }; }
     box.querySelector('[data-sum]')?.addEventListener('click', () => { collect(); st.showSum = true; render(); setTimeout(() => box.querySelector('.ne-sum')?.focus(), 30); });
     box.querySelectorAll('[data-edit]').forEach((el) => el.addEventListener('click', (e) => {
       if (e.target.closest('a')) return; // bấm link thì mở link
@@ -576,7 +628,8 @@ export function openNote(id, { checklist = false, defaults = {}, nhap = null } =
     box.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { collect(); items.splice(+b.dataset.del, 1); render(); });
     const nw = box.querySelector('.ne-new');
     nw?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); collect(); render(); box.querySelector('.ne-new').focus(); } });
-    box.querySelector('[data-done]').onclick = () => sheet.close();
+    box.querySelector('[data-done]').onclick = () => (lui ? lui() : sheet.close());
+    box.querySelector('[data-phien-ban]')?.addEventListener('click', () => { const ma = n.id; sheet.close(); setTimeout(() => moPhienBan(ma), 220); });
     box.querySelector('[data-so-sanh]')?.addEventListener('click', () => { const ma = n.id; sheet.close(); setTimeout(() => moSoSanh(ma), 220); });
     box.querySelectorAll('[data-pop]').forEach((b) => b.onclick = (e) => {
       e.stopPropagation();
@@ -656,6 +709,16 @@ export function openNote(id, { checklist = false, defaults = {}, nhap = null } =
     await addPhotos(note.id, files);
     render();
   }
+  const goiY = batGoiY(box, () => n?.id);
+  box.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-gan]'), moi = e.target.closest('[data-lk-moi]');
+    if (g) {
+      const m = store.get('ghi_chu', g.dataset.gan); if (!m) return;
+      collect(); st.noi_dung = st.noi_dung.replace(/\s+$/, '') + (st.noi_dung.trim() ? '\n\n' : '') + `[[${tenSach(tenGhiChu(m))}]]`; render();
+      toast('Đã thêm liên kết vào cuối ghi chú');
+    } else if (moi) openNote(null, { defaults: { tieu_de: moi.dataset.lkMoi } });
+  });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.md-lk')) { e.preventDefault(); e.target.click(); } });
   box.addEventListener('paste', (e) => {
     const fs = [...(e.clipboardData?.files || [])].filter((f) => /^image\//.test(f.type));
     if (fs.length) { e.preventDefault(); attach(fs); }
@@ -705,7 +768,7 @@ export function openNote(id, { checklist = false, defaults = {}, nhap = null } =
     if (!n || closing || noiKhac || !box.isConnected) return;
     const cur = store.get('ghi_chu', n.id);
     if (!cur || CHU.every((k) => (cur[k] || '') === (n[k] || ''))) return;
-    if (!nhap && JSON.stringify(chup()) === dau && !box.contains(document.activeElement)) { closing = 'trash'; theo.dung(); openNote(cur.id); return; }
+    if (!nhap && JSON.stringify(chup()) === dau && !box.contains(document.activeElement)) { closing = 'trash'; theo.dung(); openNote(cur.id, { lui }); return; }
     noiKhac = true;
     const p = document.createElement('p'); p.className = 'ne-bao'; p.setAttribute('role', 'status');
     p.textContent = 'Ghi chú này vừa được sửa ở máy khác. Phần đang viết ở đây sẽ được giữ thành bản riêng, không đè lên bản kia.';

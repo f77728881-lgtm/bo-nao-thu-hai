@@ -1,6 +1,7 @@
 // Liên quan: từ một bản ghi đi tiếp sang những thứ gắn với nó (ghi chú → dự án → việc → văn bản…).
 // Mỗi dòng là một liên kết data-open; mở xong có nút "‹ Quay lại" để về chỗ cũ.
 import * as store from './store.js';
+import { chiMuc } from './goiylk.js';
 import { html, raw, whenLabel, today, dayOf } from './util.js';
 
 const g = (t, id) => (id ? store.get(t, id) : null);
@@ -24,6 +25,9 @@ export function relatedHtml(table, r) {
   parts.push(group('Thuộc', thuoc));
 
   if (table === 'ghi_chu') {
+    const I = chiMuc(), toi = I.toi(r), ve = I.nguoc(r.id);
+    parts.push(group(`Được nhắc tới ở (${ve.length})`, ve.slice(0, 20).map(({ n, doan }) => item('ghi_chu/' + n.id, '🗒', noteTitle(n), doan && doan !== noteTitle(n) ? doan.slice(0, 120) : ''))));
+    parts.push(group('Nhắc tới', toi.slice(0, 20).map((n) => item('ghi_chu/' + n.id, '🗒', noteTitle(n)))));
     const lk = (r.lien_ket || []).map((id) => g('viec', id)).filter(Boolean);
     parts.push(group('Việc tạo từ ghi chú', lk.map(task)));
     if (da) parts.push(group(`Việc cần làm của dự án`, store.all('viec').filter((v) => v.du_an_id === da.id && open(v) && !lk.includes(v)).sort(byHan).slice(0, 6).map(task)));

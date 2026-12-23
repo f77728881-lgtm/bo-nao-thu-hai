@@ -16,7 +16,7 @@ import { choView } from './cho.js';
 import { openRecord } from './form.js';
 import { parse, ghiChuTu } from './quickadd.js';
 import { docNhap, xoaNhap, dsNhap, theoDoiNhap } from './nhap.js';
-import { notesView, bindNotes, openNote, notesQuery } from './notes.js';
+import { notesView, bindNotes, openNote, notesQuery, setNotesTab } from './notes.js';
 import { travelView, bindTravel, openTrip, setTravelTab } from './travel.js';
 import { settingsView, bindSettings, applyPrefs, setPref } from './settings.js';
 import { veMoi, vePhanKhac } from './vedan.js';
@@ -224,7 +224,7 @@ document.addEventListener('click', async (e) => {
   }
   const t = e.target.closest('[data-nx-go],[data-top-add],[data-cal-layer],[data-doc-area],[data-rm-goto],[data-ask-open],[data-market],[data-rc],[data-read-start],[data-read-pages],[data-weather],[data-habit-new],[data-chain],[data-weekly],[data-habit-mini],[data-today-tab],[data-stat],[data-weather-loc],[data-flash],[data-review],[data-habit-toggle],[data-session],[data-trip],[data-lunar],[data-toggle-task],[data-open],[data-new],[data-task-mode],[data-doc-filter],[data-cal-day],[data-cal-nav],[data-cal-today],#sync-status,#fab,[data-nav-plus]');
   if (!t) return;
-  if (t.closest('.sheet') && !t.matches('[data-toggle-task], .lk')) return; // trong biểu mẫu tự xử lý (trừ liên kết “Liên quan”)
+  if (t.closest('.sheet') && !t.matches('[data-toggle-task], .lk, .md-lk')) return; // trong biểu mẫu tự xử lý (trừ liên kết “Liên quan”)
   if (t.matches('[data-toggle-task]')) {
     e.stopPropagation();
     const v = store.get('viec', t.dataset.toggleTask);
@@ -330,6 +330,7 @@ const lamLenh = {
   hoi: (q) => openAsk(parseHash()[0], q),
   doiSangToi: () => { setPref('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); render(); },
   moBanGhi: (t, id) => openTarget(t + '/' + id, false),
+  moBoLoc: (id) => { setNotesTab('@bl:' + id); lamLenh.diToi('ghi-chu'); },
   diToi: (r) => { if (parseHash()[0] === r) render(); else location.hash = '#/' + r; },
   tim: (q) => { searchQ = q; if (parseHash()[0] === 'tim') render(); else location.hash = '#/tim'; }
 };
@@ -451,12 +452,13 @@ function openTarget(target, fromSheet, isBack = false) {
   const [table, id] = target.split('/');
   if (!isBack) { if (fromSheet && curOpen && curOpen !== target) backStack.push(curOpen); else if (!fromSheet) backStack = []; }
   curOpen = target;
-  if (table === 'ghi_chu') openNote(id); else if (table === 'sach') openBook(id); else if (table === 'chuyen_di') openTrip(id); else if (table === 'nguoi') openPerson(id); else if (table === 'lo_trinh') openProgram(id); else if (table === 'buoi_hoc') openSession(id); else if (table === 'su_kien' && !fromSheet) openEventView(id); else openRecord(table, id);
+  const lui = () => { const prev = backStack.pop(); if (prev) openTarget(prev, true, true); };
+  if (table === 'ghi_chu') openNote(id, { lui: backStack.length ? lui : null }); else if (table === 'sach') openBook(id); else if (table === 'chuyen_di') openTrip(id); else if (table === 'nguoi') openPerson(id); else if (table === 'lo_trinh') openProgram(id); else if (table === 'buoi_hoc') openSession(id); else if (table === 'su_kien' && !fromSheet) openEventView(id); else openRecord(table, id);
   const head = [...document.querySelectorAll('.sheet-wrap:not(.closing) .sheet-head')].pop();
   if (head && backStack.length && !head.querySelector('[data-back]')) {
     const b = document.createElement('button');
     b.className = 'sheet-back'; b.type = 'button'; b.dataset.back = '1'; b.textContent = '‹ Quay lại';
-    b.onclick = () => { const prev = backStack.pop(); if (prev) openTarget(prev, true, true); };
+    b.onclick = lui;
     head.prepend(b);
   }
 }

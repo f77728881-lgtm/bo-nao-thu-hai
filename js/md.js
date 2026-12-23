@@ -2,14 +2,17 @@
 //   **đậm**  _nghiêng_  ++gạch chân++  ~~gạch ngang~~  ==tô sáng==  [chữ](link)
 //   # Tiêu đề   ## Tiêu đề nhỏ   - gạch đầu dòng   1. đánh số   - [ ] việc / - [x] đã xong   > trích dẫn
 import { esc } from './util.js';
+import { boNgoac } from './lienket.js';
 
-/** Định dạng trong một dòng (đã thoát HTML trước). */
-export function mdInline(s) {
+/** Định dạng trong một dòng (đã thoát HTML trước). lk(tên, chữ hiện, esc): cách vẽ [[liên kết]]; không truyền thì giữ nguyên chữ (ô soạn). */
+export function mdInline(s, lk) {
   // Thẻ liên kết cất riêng vào kho, để dấu \u0000n\u0000 giữ chỗ: các bước sau không thể chen vào trong địa chỉ.
   const kho = [];
   const cat = (h) => { kho.push(h); return `\u0000${kho.length - 1}\u0000`; };
   const mo = (u) => cat(`<a href="${u}" target="_blank" rel="noopener noreferrer">`);
-  return esc(String(s ?? '').replace(/\u0000/g, ''))
+  s = String(s ?? '').replace(/\u0000/g, '');
+  if (lk) s = s.replace(/\[\[([^[\]\n]{1,200})\]\]/g, (m, x) => { const [t, c] = x.split('|').map((y) => y.trim()); return t ? cat(lk(t, c, esc)) : m; });
+  return esc(s)
     .replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]+)\)/g, (m, t, u) => mo(u) + t.replace(/https?:\/\//g, cat) + cat('</a>'))
     .replace(/(^|[\s(])(https?:\/\/[^\s<\u0000]+[^\s<\u0000.,;:!?)])/g, (m, p, u) => p + mo(u) + cat(u) + cat('</a>'))
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
@@ -21,8 +24,10 @@ export function mdInline(s) {
     .replace(/\u0000(\d+)\u0000/g, (m, i) => kho[i]);
 }
 
+const mdDong = mdInline;
 /** Cả ghi chú → HTML (khối: tiêu đề, danh sách, ô tích, trích dẫn, đoạn). */
-export function mdNote(text) {
+export function mdNote(text, lk) {
+  const mdInline = (s) => mdDong(s, lk);
   const out = [];
   let list = null; // 'ul' | 'ol' | 'chk'
   const close = () => { if (list) { out.push(list === 'ol' ? '</ol>' : '</ul>'); list = null; } };
@@ -54,7 +59,7 @@ export function mdNote(text) {
 }
 
 /** Bỏ ký hiệu định dạng (để xem trước gọn trong danh sách). */
-export const mdPlain = (s) => String(s || '').replace(/\*\*|\+\+|~~|==/g, '').replace(/(^|\s)[_*]([^_*\n]+)[_*](?=\s|$)/g, '$1$2').replace(/^#{1,2}\s+|^>\s?/gm, '');
+export const mdPlain = (s) => boNgoac(s).replace(/\*\*|\+\+|~~|==/g, '').replace(/(^|\s)[_*]([^_*\n]+)[_*](?=\s|$)/g, '$1$2').replace(/^#{1,2}\s+|^>\s?/gm, '');
 
 /** Bọc / bỏ bọc đoạn đang chọn trong ô gõ bằng ký hiệu w. Không chọn gì: chèn cặp ký hiệu, con trỏ ở giữa. */
 export function wrapSel(ta, w) {

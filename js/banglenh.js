@@ -4,6 +4,7 @@ import { html, fold } from './util.js';
 import { icon } from './icons.js';
 import { onTyping, TABLE_META } from './ui.js';
 import { parse } from './quickadd.js';
+import { dsBoLoc } from './boloc.js';
 
 const MAN = [['hom-nay', 'Hôm nay', 'today'], ['ghi-chu', 'Ghi chú', 'note'], ['viec', 'Việc', 'task'], ['kanban', 'Bảng Kanban', 'task'], ['ma-tran', 'Ma trận ưu tiên', 'task'], ['cho', 'Đang chờ người khác', 'clock'], ['van-ban', 'Văn bản', 'doc'], ['lich', 'Lịch', 'calendar'], ['lich-con', 'Lịch học của con', 'calendar'], ['para', 'PARA', 'grid'], ['dia-diem', 'Địa điểm', 'place'], ['nguoi', 'Người quen', 'people'], ['danh-ba', 'Danh bạ', 'user'], ['hanh-trinh', 'Chuyến đi', 'travel'], ['tu-sach', 'Tủ sách', 'book'], ['ren-luyen', 'Rèn luyện, thói quen', 'spark'], ['nhat-ky', 'Nhìn lại', 'moon'], ['on-tuan', 'Ôn tuần', 'calendar'], ['nhan-su', 'Nhân sự', 'people'], ['tai-chinh', 'Tài chính', 'cash'], ['tim', 'Tìm và hỏi', 'search'], ['cai-dat', 'Cài đặt, sao lưu, xuất nhập', 'settings'], ['them', 'Tất cả mục', 'more']];
 let mo = null;
@@ -15,16 +16,17 @@ export function dongLenh(q, lam) {
   const khac = [['Đồng bộ ngay', 'refresh', lam.dongBo], ['Khép lại ngày', 'moon', lam.khepNgay], ['Hỏi Claude', 'spark', () => lam.hoi(q)], ['Đổi giao diện sáng / tối', 'sun', lam.doiSangToi]];
   const L = [], them = (nhom, ds) => ds.forEach(([ten, ic, chay, phu]) => L.push({ nhom, ten, ic, chay, phu }));
   const man = MAN.filter(([, t]) => khop(t)).map(([r, t, ic]) => [t, ic, () => lam.diToi(r)]);
+  const loc = dsBoLoc().map((r) => ['Bộ lọc: ' + r.ten, 'search', () => lam.moBoLoc(r.id)]);
   if (!f) {
     const gan = store.all('ghi_chu').sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).slice(0, 4);
     them('Tạo', tao); them('Ghi chú vừa sửa', gan.map((n) => [tenBanGhi('ghi_chu', n), 'note', () => lam.moBanGhi('ghi_chu', n.id)]));
-    them('Đi tới', man.slice(0, 8)); them('Lệnh', khac);
+    them('Đi tới', man.slice(0, 8)); them('Bộ lọc ghi chú', loc.slice(0, 6)); them('Lệnh', khac);
     return L;
   }
   const kq = store.search(q, { limit: 8 }).map(({ table, rec }) => [tenBanGhi(table, rec), TABLE_META[table]?.ic || 'doc', () => lam.moBanGhi(table, rec.id), TABLE_META[table]?.label]);
   // Gõ đúng tên màn hay lệnh thì đưa lên trước kết quả tìm.
   const dau = (ds) => ds.filter(([t]) => khop(t));
-  them('Đi tới', man.slice(0, 5)); them('Tạo', dau(tao)); them('Lệnh', dau(khac));
+  them('Đi tới', man.slice(0, 5)); them('Bộ lọc ghi chú', dau(loc)); them('Tạo', dau(tao)); them('Lệnh', dau(khac));
   them('Tìm thấy', kq);
   const p = parse(q, { areas: store.all('linh_vuc'), projects: store.all('du_an') });
   them('Tạo từ câu này', [[`Thêm việc “${(p.title || q).trim().slice(0, 80)}”`, 'task', () => lam.taoViec(q)], [`Thêm ghi chú “${q.trim().slice(0, 80)}”`, 'note', () => lam.taoGhiChu(q.trim())], [`Tìm và hỏi “${q.trim().slice(0, 60)}”`, 'search', () => lam.tim(q.trim())]]);

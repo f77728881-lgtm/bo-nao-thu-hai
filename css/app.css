@@ -2167,7 +2167,9 @@ button.hr-kpi.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .lg-pick button { text-align: left; padding: 8px 12px; border-radius: var(--radius-md); background: var(--surface-2); display: flex; flex-direction: column; }
 .lg-pick small, .lg-steps small, .lg-total small { color: var(--muted); font-size: 0.78rem; }
 .lg-form { display: flex; flex-direction: column; gap: 10px; }
-.lg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.lg-h { font-size: 0.875rem; margin: 6px 0 0; color: var(--muted); }
+.lg-grid .field .hint { margin: 2px 0 0; }
+.lg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .lg-pair { display: flex; align-items: center; gap: 6px; }
 .lg-pair input { min-width: 0; }
 .lg-chk { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; white-space: nowrap; }
@@ -2179,10 +2181,6 @@ button.hr-kpi.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .lg-steps li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .lg-steps li div { display: flex; flex-direction: column; }
 .lg-steps li > span { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
-.lg-all table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-.lg-all td, .lg-all th { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
-.lg-all td:last-child, .lg-all th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-.lg-all tr.on { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 
 /* Hôm nay › Bàn làm việc (dải thời gian, việc nên làm, từ lần xem trước) */
 .desk .desk-sub { font-weight: 500; color: var(--muted); font-size: 0.8rem; margin-left: 6px; }

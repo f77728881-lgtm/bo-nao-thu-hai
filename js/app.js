@@ -14,7 +14,8 @@ import * as store from './store.js';
 import * as V from './views.js';
 import { choView } from './cho.js';
 import { openRecord } from './form.js';
-import { parse } from './quickadd.js';
+import { parse, ghiChuTu } from './quickadd.js';
+import { docNhap, xoaNhap, dsNhap, theoDoiNhap } from './nhap.js';
 import { notesView, bindNotes, openNote } from './notes.js';
 import { travelView, bindTravel, openTrip, setTravelTab } from './travel.js';
 import { settingsView, bindSettings, applyPrefs } from './settings.js';
@@ -160,7 +161,8 @@ function renderStatus() {
   const s = store.getState();
   const el = document.getElementById('sync-status');
   let text, cls;
-  if (s.syncing) { text = 'Đang đồng bộ…'; cls = 'busy'; }
+  if (s.luuLoi) { text = '⚠️ Máy hết chỗ lưu, đừng đóng app khi chưa có mạng'; cls = 'warn'; }
+  else if (s.syncing) { text = 'Đang đồng bộ…'; cls = 'busy'; }
   else if (!s.online) { text = s.outbox.length ? `Ngoại tuyến · ${s.outbox.length} thay đổi chờ gửi` : 'Ngoại tuyến'; cls = 'off'; }
   else if ((s.failed || []).length) { text = `⚠️ ${s.failed.length} thay đổi chưa lưu`; cls = 'warn'; }
   else if (!Auth.valid()) { text = 'Cần đăng nhập lại'; cls = 'warn'; }
@@ -182,9 +184,9 @@ function openFailed() {
         <div class="fail-acts"><button class="btn btn-primary" data-f-open="${i}">Mở lại để sửa</button><button class="btn btn-ghost" data-f-drop="${i}">Bỏ</button></div></li>`).join('')}</ul>`;
     box.querySelectorAll('[data-f-open]').forEach((b) => (b.onclick = () => {
       const f = store.failedList()[+b.dataset.fOpen];
-      store.dropFailed(+b.dataset.fOpen);
-      if (f.op === 'create' || !store.get(f.table, f.id)) openRecord(f.table, null, f.data);
-      else { store.update(f.table, f.id, f.data).catch(errorToast); openRecord(f.table, f.id); }
+      // Chỉ gỡ khỏi danh sách khi đã bấm Lưu lại; đóng ngang thì mục này vẫn còn.
+      const onLuu = () => { const i = store.failedList().indexOf(f); if (i >= 0) store.dropFailed(i); };
+      openRecord(f.table, f.op === 'create' || !store.get(f.table, f.id) ? null : f.id, {}, { phu: f.data, onLuu });
     }));
     box.querySelectorAll('[data-f-drop]').forEach((b) => (b.onclick = () => { store.dropFailed(+b.dataset.fDrop); draw(); }));
   };
@@ -319,20 +321,24 @@ function openQuickAdd() {
     <div class="qa-preview" aria-live="polite"></div>
     <p class="hint">Hiểu: hôm nay, mai, mốt, thứ 6, thứ 3 tuần sau, cuối tuần, 25/12 · 9h, 14h30, 3h chiều · 2 tiếng, 45p · #lĩnh vực · !gấp !qt · @địa điểm · tiền tố “việc:”, “ghi chú:”</p>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-qa-full>Mở biểu mẫu đầy đủ</button><span class="spacer"></span><button type="button" class="btn btn-primary" data-qa-save>Thêm</button></div>`;
-  const sheet = openSheet(box, { title: 'Nhập nhanh' });
   const input = box.querySelector('#qa-input');
   let forced = null;
+  const theo = theoDoiNhap(box, () => ({ khoa: 'nhanh', data: input.value.trim() ? { v: input.value, forced } : null }));
+  const xongNhap = () => { theo.dung(); xoaNhap('nhanh'); };
+  const sheet = openSheet(box, { title: 'Nhập nhanh', canHoi: () => !!input.value.trim(), onBo: xongNhap, onClose: () => { theo.cat(); theo.dung(); } });
   let parsed = null;
   const update = () => {
     parsed = parse(input.value, { areas: store.all('linh_vuc'), projects: store.all('du_an') });
     if (forced) parsed = reshape(parsed, forced, input.value);
     box.querySelectorAll('[data-qa-type]').forEach((b) => b.classList.toggle('on', b.dataset.qaType === parsed.type));
-    const c = parsed.chips.map((ch) => ({
+    // Ghi chú lưu nguyên văn: không hiện nhãn ngày giờ vì không tách ra lưu riêng.
+    const nguyenVan = parsed.type === 'ghi_chu' || parsed.type === 'inbox';
+    const c = (nguyenVan ? parsed.chips.filter((ch) => ch.k === 'area' && parsed.data.linh_vuc_id) : parsed.chips).map((ch) => ({
       when: `🗓 ${whenLabel(ch.v, { overdue: false })}`, minutes: `⏱ ${ch.v} phút`, gap: '⚡ Gấp', qt: '⭐ Quan trọng',
       area: `🗂 ${ch.v}`, project: `📁 ${ch.v}`, place: `📍 ${ch.v}`, repeat: `↻ ${ch.v}`
     })[ch.k]);
     box.querySelector('.qa-preview').innerHTML = input.value.trim()
-      ? `<b>${esc(parsed.title || input.value)}</b> ${c.map((x) => `<span class="tag">${esc(x)}</span>`).join(' ')}`
+      ? `<b>${esc(nguyenVan ? input.value.trim() : parsed.title || input.value)}</b> ${c.map((x) => `<span class="tag">${esc(x)}</span>`).join(' ')}`
       : '';
   };
   // Gõ bắt đầu bằng tên người quen ("sếp Đại thích cf sáng") → gợi ý ghi vào hồ sơ người đó.
@@ -343,33 +349,35 @@ function openQuickAdd() {
   input.addEventListener('input', personHint);
   box.querySelector('.qa-person').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-qa-person]'); if (!b) return;
-    const t = input.value.trim(); sheet.close();
+    const t = input.value.trim(); xongNhap(); sheet.close();
     try { await store.create('ghi_nho', { nguoi_ids: [b.dataset.qaPerson], ngay: today(), noi_dung: t }); toast('Đã ghi vào hồ sơ', { kind: 'ok', actionLabel: 'Mở', onAction: () => openPerson(b.dataset.qaPerson) }); } catch (err) { errorToast(err); }
   });
   box.querySelectorAll('[data-qt]').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.qt;
     if (k === 'ci') { sheet.close(); setTimeout(() => openCheckIn(), 200); return; }
-    if (k === 'ng') { const t = input.value.trim(); sheet.close(); setTimeout(() => openPersonNote(t), 200); return; }
+    if (k === 'ng') { const t = input.value.trim(); xongNhap(); sheet.close(); setTimeout(() => openPersonNote(t), 200); return; }
     forced = k; update(); input.focus();
     box.querySelectorAll('[data-qt]').forEach((x) => x.classList.toggle('on', x === b));
   }));
   input.addEventListener('input', update);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); } });
   box.querySelectorAll('[data-qa-type]').forEach((b) => b.addEventListener('click', () => { forced = b.dataset.qaType; update(); input.focus(); }));
-  box.querySelector('[data-qa-full]').addEventListener('click', () => { const p = parsed; sheet.close(); setTimeout(() => openRecord(p ? p.type : 'viec', null, p ? p.data : {}), 200); });
+  box.querySelector('[data-qa-full]').addEventListener('click', () => { const p = input.value.trim() ? parsed : null; xongNhap(); sheet.close(); const nb = p?.type === 'inbox'; setTimeout(() => (p ? openRecord(nb ? 'ghi_chu' : p.type, null, {}, { phu: nb ? { noi_dung: p.data.noi_dung, nhan: ['#0_Inbox'] } : p.data, doi: true }) : openRecord(forced || 'viec', null)), 200); });
   box.querySelector('[data-qa-save]').addEventListener('click', save);
   async function save() {
     if (!input.value.trim()) return;
     const p = parsed;
-    sheet.close();
+    xongNhap(); sheet.close();
     try {
       if (p.type === 'ghi_chu' && !p.data.nhan) p.data.nhan = ['#0_Inbox'];
       // Inbox duy nhất = ghi chú nhãn #0_Inbox.
       if (p.type === 'inbox') await store.create('ghi_chu', { noi_dung: p.data.noi_dung, nhan: ['#0_Inbox'] });
       else await store.create(p.type, p.data);
-      toast(`Đã thêm ${TYPE_LABEL[p.type].slice(2).toLowerCase()}: ${p.title || p.data.noi_dung}`, { kind: 'ok' });
+      toast(`Đã thêm ${TYPE_LABEL[p.type].slice(2).toLowerCase()}: ${p.type === 'ghi_chu' ? p.data.tieu_de : p.type === 'inbox' ? p.data.noi_dung.slice(0, 80) : p.title}`, { kind: 'ok' });
     } catch (err) { errorToast(err); }
   }
+  const cu = docNhap('nhanh')?.data;
+  if (cu?.v) { input.value = cu.v; forced = cu.forced || null; update(); personHint(); }
   // Đợi bảng trượt mở xong mới đặt con trỏ (iOS chỉ bật bàn phím khi focus trong cùng thao tác)
   input.focus();
   setTimeout(() => input.focus(), 220);
@@ -383,11 +391,12 @@ function reshape(p, type, raw) {
   const data = {
     viec: { ten: title, han: when, gap: p.data.gap || false, quan_trong: p.data.quan_trong || false, linh_vuc_id: p.data.linh_vuc_id },
     su_kien: { ten: title, bat_dau: when || new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), dia_diem: p.data.dia_diem || '' },
-    ghi_chu: { tieu_de: title.slice(0, 80), noi_dung: raw.trim() },
+    ghi_chu: ghiChuTu(raw),
     inbox: { noi_dung: raw.trim() }
   }[type];
   const rep = p.chips.find((c) => c.k === 'repeat');
   if (rep && (type === 'viec' || type === 'su_kien')) data.lap_lai = rep.rule;
+  if ((type === 'viec' || type === 'su_kien') && /\n/.test(raw.trim())) data.mo_ta = raw.trim();
   Object.keys(data).forEach((k) => (data[k] === undefined || data[k] === '') && delete data[k]);
   return { ...p, type, data };
 }
@@ -470,6 +479,7 @@ async function start() {
   window.addEventListener('hashchange', () => { closeSheet(); render(); });
   render();
   setTimeout(handlePendingShare, 300);
+  setTimeout(() => { thanhNhap(); store.subscribe(thanhNhap); }, 900);
   Auth.init().then(() => {
     if (Auth.valid() || isDemo()) return;
     // Có dữ liệu trên máy: vẫn cho xem (ngoại tuyến), thử xin phiên mới lặng lẽ. Chưa có gì: hiện màn đăng nhập.
@@ -497,6 +507,48 @@ async function start() {
     // Bản mới đã cài xong (sw.js đổi VERSION): mã đang chạy vẫn là bản cũ cho đến khi tải lại.
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtl) showUpdateBar(); });
   }
+}
+
+// ---------------- Phần đang viết dở từ lần mở trước (điện thoại tắt app, tải lại trang) ----------------
+let daXemNhap = false;
+// Đang khóa riêng tư: không để lộ phần viết dở của mục tài chính.
+const NHAP_KIN = new Set(['giao_dich', 'tai_khoan', 'danh_muc', 'ngan_sach_thang']);
+const nhapXem = () => dsNhap().filter((n) => !(isLocked() && NHAP_KIN.has(n.data.table)));
+function moNhap(n) {
+  const { khoa, data } = n;
+  if (khoa === 'nhanh') { openQuickAdd(); return; }
+  if (khoa.startsWith('ghi_chu:')) {
+    const id = khoa.slice(8);
+    if (id === 'moi') openNote(null);
+    else if (store.get('ghi_chu', id)) openNote(id);
+    else { xoaNhap(khoa); openNote(null, { nhap: data }); }
+    return;
+  }
+  if (!store.schema()?.[data.table]) { toast('Chưa tải xong dữ liệu, thử lại sau giây lát.'); return; }
+  if (data.id && !store.get(data.table, data.id)) { xoaNhap(khoa); openRecord(data.table, null, {}, { phu: data.gt, doi: true }); return; }
+  openRecord(data.table, data.id, data.defaults || {});
+}
+const tenNhap = (n) => String(n.data.v || n.data.st?.tieu_de || n.data.st?.noi_dung || n.data.gt?.ten || n.data.gt?.tieu_de || n.data.gt?.noi_dung || 'Biểu mẫu ' + (TABLE_META[n.data.table]?.label || '')).split('\n')[0].slice(0, 80);
+function dsNhapSheet() {
+  const box = document.createElement('div');
+  const draw = () => {
+    const L = nhapXem(); if (!L.length) { closeSheet(); return; }
+    box.innerHTML = `<ul class="ios-list">${L.map((n, i) => `<li class="fail-row"><div class="ios-t">${esc(tenNhap(n))}<small>${esc(new Date(n.at).toLocaleString('vi-VN'))}</small></div>
+      <div class="fail-acts"><button class="btn btn-primary" data-n-mo="${i}">Mở lại</button><button class="btn btn-ghost" data-n-bo="${i}">Bỏ</button></div></li>`).join('')}</ul>`;
+    box.querySelectorAll('[data-n-mo]').forEach((b) => (b.onclick = () => moNhap(L[+b.dataset.nMo])));
+    box.querySelectorAll('[data-n-bo]').forEach((b) => (b.onclick = () => { if (confirm('Bỏ hẳn phần viết dở này?')) { xoaNhap(L[+b.dataset.nBo].khoa); draw(); } }));
+  };
+  openSheet(box, { title: 'Phần đang viết dở' }); draw();
+}
+function thanhNhap() {
+  if (daXemNhap || !store.schema() || !(Auth.valid() || isDemo()) || document.querySelector('.sheet-wrap')) return;
+  daXemNhap = true;
+  const L = nhapXem(); if (!L.length) return;
+  const b = document.createElement('button');
+  b.className = 'update-bar nhap-bar'; b.type = 'button';
+  b.innerHTML = `✍️ ${L.length > 1 ? L.length + ' phần' : 'Có phần'} đang viết dở · <b>chạm để mở lại</b>`;
+  b.onclick = () => { b.remove(); if (L.length > 1) dsNhapSheet(); else moNhap(L[0]); };
+  document.body.appendChild(b);
 }
 
 function showUpdateBar() {

@@ -63,7 +63,7 @@ export const pendingFor = (noteId) => cache.filter((x) => x.noteId === noteId).m
   return { lid: x.lid, url: pendingUrls.get(x.lid) };
 });
 const listeners = new Set();
-export const onPhotos = (fn) => listeners.add(fn);
+export const onPhotos = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 const emit = () => listeners.forEach((fn) => fn());
 
 /** Thêm ảnh cho một bản ghi đã có id (mặc định ghi chú; check-in, ghi nhớ về người cũng dùng trường anh). */

@@ -5,15 +5,20 @@ import { esc } from './util.js';
 
 /** Định dạng trong một dòng (đã thoát HTML trước). */
 export function mdInline(s) {
-  return esc(s)
-    .replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]+)\)/g, (m, t, u) => `<a href="${u.replace(/"/g, '%22')}" target="_blank" rel="noopener noreferrer">${t}</a>`)
+  // Thẻ liên kết cất riêng vào kho, để dấu \u0000n\u0000 giữ chỗ: các bước sau không thể chen vào trong địa chỉ.
+  const kho = [];
+  const cat = (h) => { kho.push(h); return `\u0000${kho.length - 1}\u0000`; };
+  const mo = (u) => cat(`<a href="${u}" target="_blank" rel="noopener noreferrer">`);
+  return esc(String(s ?? '').replace(/\u0000/g, ''))
+    .replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]+)\)/g, (m, t, u) => mo(u) + t.replace(/https?:\/\//g, cat) + cat('</a>'))
+    .replace(/(^|[\s(])(https?:\/\/[^\s<\u0000]+[^\s<\u0000.,;:!?)])/g, (m, p, u) => p + mo(u) + cat(u) + cat('</a>'))
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
     .replace(/\+\+([^+\n]+)\+\+/g, '<u>$1</u>')
     .replace(/~~([^~\n]+)~~/g, '<s>$1</s>')
     .replace(/==([^=\n]+)==/g, '<mark>$1</mark>')
     .replace(/(^|[\s(>])_([^_\n]+)_(?=$|[\s).,!?:;<])/g, '$1<i>$2</i>')
     .replace(/(^|[\s(>])\*([^*\n]+)\*(?=$|[\s).,!?:;<])/g, '$1<i>$2</i>')
-    .replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+    .replace(/\u0000(\d+)\u0000/g, (m, i) => kho[i]);
 }
 
 /** Cả ghi chú → HTML (khối: tiêu đề, danh sách, ô tích, trích dẫn, đoạn). */
@@ -23,16 +28,18 @@ export function mdNote(text) {
   const close = () => { if (list) { out.push(list === 'ol' ? '</ol>' : '</ul>'); list = null; } };
   String(text || '').replace(/\r\n?/g, '\n').split('\n').forEach((line) => {
     let m;
+    // Mục con (thụt đầu dòng) giữ độ thụt để lưu lại không bị san phẳng.
+    const lui = (/^[ \t]*/.exec(line)[0]).replace(/\t/g, '    ').length, li = lui ? ` data-in="${lui}" style="margin-left:${Math.min(4, Math.ceil(lui / 2)) * 1.2}em"` : '';
     if ((m = /^\s*[-*•]\s+\[( |x|X)\]\s+(.*)$/.exec(line))) {
       if (list !== 'chk') { close(); out.push('<ul class="md-check">'); list = 'chk'; }
-      out.push(`<li class="${m[1] !== ' ' ? 'done' : ''}"><span class="md-box" contenteditable="false">${m[1] !== ' ' ? '✓' : ''}</span>${mdInline(m[2])}</li>`);
+      out.push(`<li class="${m[1] !== ' ' ? 'done' : ''}"${li}><span class="md-box" contenteditable="false">${m[1] !== ' ' ? '✓' : ''}</span>${mdInline(m[2])}</li>`);
     } else if ((m = /^\s*[-*•]\s+(.*)$/.exec(line))) {
       if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; }
-      out.push(`<li>${mdInline(m[1])}</li>`);
+      out.push(`<li${li}>${mdInline(m[1])}</li>`);
     } else if ((m = /^\s*(\d{1,3})[.)]\s+(.*)$/.exec(line))) {
       // Giữ đúng số người viết (mục 8 tách khỏi mục 7 bởi một đoạn văn vẫn là 8, không đếm lại từ 1)
       if (list !== 'ol') { close(); out.push(+m[1] > 1 ? `<ol start="${+m[1]}">` : '<ol>'); list = 'ol'; }
-      out.push(`<li>${mdInline(m[2])}</li>`);
+      out.push(`<li${li}>${mdInline(m[2])}</li>`);
     } else {
       close();
       if ((m = /^##\s+(.*)$/.exec(line))) out.push(`<h4>${mdInline(m[1])}</h4>`);
@@ -116,7 +123,8 @@ export function htmlToMd(root) {
         const chk = c.classList.contains('md-check'), st0 = +(c.getAttribute && c.getAttribute('start')) || 1;
         [...c.children].filter((li) => li.tagName === 'LI').forEach((li, i) => {
           const txt = inl(li).replace(/\n+/g, ' ').trim();
-          out.push(chk ? `- [${li.classList.contains('done') ? 'x' : ' '}] ${txt}` : t === 'OL' ? `${st0 + i}. ${txt}` : `- ${txt}`);
+          const lui = ' '.repeat(+(li.getAttribute && li.getAttribute('data-in')) || 0);
+          out.push(lui + (chk ? `- [${li.classList.contains('done') ? 'x' : ' '}] ${txt}` : t === 'OL' ? `${st0 + i}. ${txt}` : `- ${txt}`));
         });
       } else if (t === 'H3' || t === 'H1' || t === 'H2') { flush(); out.push('# ' + inl(c).trim()); }
       else if (t === 'H4' || t === 'H5') { flush(); out.push('## ' + inl(c).trim()); }

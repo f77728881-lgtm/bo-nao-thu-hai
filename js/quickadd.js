@@ -17,7 +17,11 @@ const WD_MAP = { 'chu nhat': 0, cn: 0, 'thu 2': 1, 'thu hai': 1, t2: 1, 'thu 3':
  * areas/projects: danh sách {id, ten} để khớp #nhãn.
  */
 export function parse(input, { areas = [], projects = [], now = today() } = {}) {
+  input = String(input || '').normalize('NFC');
   let text = ` ${input.trim()} `;
+  // Câu có gõ dấu thì đòi đúng dấu ("tôi mai" ≠ "tối mai", "một" ≠ "mốt", "thu 5 triệu" ≠ "thứ 5"); câu gõ không dấu thì hiểu thoáng.
+  const coDau = /[à-ỹđ]/i.test(input);
+  const dungDau = (orig, re) => !coDau || re.test(orig.toLowerCase());
   const f = (s) => fold(s);
   const chips = [];
   let type = null;
@@ -35,13 +39,18 @@ export function parse(input, { areas = [], projects = [], now = today() } = {}) 
     // fold() gộp khoảng trắng; dùng bản không gộp để giữ vị trí.
     const raw = text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
     const src = raw.length === text.length ? raw : folded;
-    const m = src.match(re);
-    if (!m) return false;
-    const start = m.index, end = m.index + m[0].length;
-    const original = text.slice(start, end);
-    if (fn(m, original) === false) return false;
-    text = text.slice(0, start) + ' ' + text.slice(end);
-    return true;
+    const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
+    let m;
+    // Chỗ khớp đầu không phải ngày giờ thật (tên người, số văn bản…) thì xét chỗ sau.
+    while ((m = g.exec(src))) {
+      const start = m.index, end = m.index + m[0].length;
+      if (fn(m, text.slice(start, end), text.slice(0, start), text.slice(end)) !== false) {
+        text = text.slice(0, start) + ' ' + text.slice(end);
+        return true;
+      }
+      g.lastIndex = m.index + 1;
+    }
+    return false;
   };
 
   // 2. Cờ ưu tiên
@@ -117,20 +126,25 @@ export function parse(input, { areas = [], projects = [], now = today() } = {}) 
   take(/\s(?:hang|moi)\squy\b/, () => { lapLai = 'FREQ=MONTHLY;INTERVAL=3'; lapTen = 'hằng quý'; }) ||
   take(/\s(?:hang|moi)\snam\b/, () => { lapLai = 'FREQ=YEARLY'; lapTen = 'hằng năm'; });
   let periodHint = null;
-  take(/\s(sang|trua|chieu|toi)\s(nay|mai|mot)\b/, (m) => { periodHint = m[1]; setDay(addDays(now, { nay: 0, mai: 1, mot: 2 }[m[2]])); }) ||
-  take(/\s(?:ngay\s)?(\d{1,2})\sthang\s(\d{1,2})(?:\s(?:nam\s)?(\d{4}))?\b/, (m) => {
+  take(/\s(sang|trua|chieu|toi)\s(nay|mai|mot)\b/, (m, o) => {
+    if (!dungDau(o, /(sáng|trưa|chiều|tối)\s(nay|mai|mốt)/)) return false;
+    periodHint = m[1]; setDay(addDays(now, { nay: 0, mai: 1, mot: 2 }[m[2]]));
+  }) ||
+  take(/\s(?:ngay\s)?(\d{1,2})\sthang\s(\d{1,2})(?:\s(?:nam\s)?(\d{4}))?\b/, (m, o, truoc) => {
+    if (ngayVanBan(o, truoc)) return false;
     const d = +m[1], mo = +m[2]; if (d < 1 || d > 31 || mo < 1 || mo > 12) return false;
     let y = m[3] ? +m[3] : +now.slice(0, 4); let cand = `${y}-${pad(mo)}-${pad(d)}`;
     if (!m[3] && cand < addDays(now, -60)) cand = `${y + 1}-${pad(mo)}-${pad(d)}`;
     setDay(cand);
   }) ||
   take(/\s(hom nay|bay gio|nay)\b/, () => setDay(now)) ||
-  take(/\s(ngay mai|mai)\b/, () => setDay(addDays(now, 1))) ||
-  take(/\s(ngay kia|mot)\b/, () => setDay(addDays(now, 2))) ||
+  take(/\s(ngay mai|mai)\b/, (m, o, truoc, sau) => { if (laTenMai(o, truoc, sau)) return false; setDay(addDays(now, 1)); }) ||
+  take(/\s(ngay kia|mot)\b/, (m, o) => { if (!dungDau(o, /ngày kia|mốt/)) return false; setDay(addDays(now, 2)); }) ||
   take(/\s(\d+)\sngay nua\b/, (m) => setDay(addDays(now, parseInt(m[1], 10)))) ||
   take(/\s(cuoi tuan)( sau)?\b/, (m) => { let n = (6 - weekday(now) + 7) % 7; if (m[2]) n += 7; setDay(addDays(now, n)); }) ||
   take(/\s(cuoi thang)\b/, () => { const [y, mo] = now.split('-').map(Number); const last = new Date(Date.UTC(y, mo, 0)).getUTCDate(); setDay(`${y}-${pad(mo)}-${pad(last)}`); }) ||
-  take(/\s(chu nhat|cn|thu [2-7]|thu (?:hai|ba|tu|nam|sau|bay)|t[2-7])( tuan sau| tuan toi)?\b/, (m) => {
+  take(/\s(chu nhat|cn|thu [2-7]|thu (?:hai|ba|tu|nam|sau|bay)|t[2-7])( tuan sau| tuan toi)?\b/, (m, o) => {
+    if (!dungDau(o, /^\s(chủ nhật|cn|thứ\s|t[2-7])/)) return false;
     const target = WD_MAP[m[1]];
     if (m[2]) {
       // Tuần sau: thứ Hai tuần sau + số ngày (chủ nhật là ngày cuối tuần)
@@ -143,7 +157,8 @@ export function parse(input, { areas = [], projects = [], now = today() } = {}) 
     setDay(addDays(now, n));
   }) ||
   take(/\s(tuan sau|tuan toi)\b/, () => { const n = ((8 - weekday(now)) % 7) || 7; setDay(addDays(now, n)); }) ||
-  take(/\s(?:ngay\s)?(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?\b/, (m) => {
+  take(/\s(?:ngay\s)?(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?\b/, (m, o, truoc) => {
+    if (ngayVanBan(o, truoc)) return false;
     const d = +m[1], mo = +m[2];
     if (d < 1 || d > 31 || mo < 1 || mo > 12) return false;
     let y = m[3] ? +m[3] : +now.slice(0, 4);
@@ -190,14 +205,15 @@ export function parse(input, { areas = [], projects = [], now = today() } = {}) 
     if (duAn) data.du_an_id = duAn.id;
     if (lapLai) data.lap_lai = lapLai;
   } else if (type === 'ghi_chu') {
-    const lines = input.trim().replace(TYPE_PREFIX[2][0], '');
-    const firstBreak = t.indexOf('. ');
-    data = { tieu_de: firstBreak > 0 && firstBreak < 80 ? t.slice(0, firstBreak) : t.slice(0, 80), noi_dung: t };
+    // Ghi chú giữ nguyên văn (ngày giờ, xuống dòng, ký hiệu); chỉ bỏ tiền tố "ghi chú:".
+    data = ghiChuTu(input);
     if (linhVuc) data.linh_vuc_id = linhVuc.id;
-    void lines;
   } else {
     data = { noi_dung: input.trim() };
   }
+
+  // Việc/lịch nhập nhiều dòng: tên gom một dòng, cả đoạn gốc vẫn nằm trong mô tả.
+  if ((type === 'viec' || type === 'su_kien') && /\n/.test(input.trim())) data.mo_ta = input.trim();
 
   if (when) chips.push({ k: 'when', v: when });
   if (minutes) chips.push({ k: 'minutes', v: minutes });
@@ -210,11 +226,32 @@ export function parse(input, { areas = [], projects = [], now = today() } = {}) 
   return { type, data, chips, title: t };
 }
 
+/** Nội dung ghi chú từ câu gõ: bỏ tiền tố "ghi chú:", giữ nguyên phần còn lại; tiêu đề là câu/dòng đầu. */
+export function ghiChuTu(input) {
+  let s = String(input || '').normalize('NFC').trim();
+  if (TYPE_PREFIX[2][0].test(fold(s))) s = s.slice(s.search(/[:\-]/) + 1).trim();
+  s = s.charAt(0).toUpperCase() + s.slice(1);
+  const dong = s.split('\n')[0].trim(), cham = dong.indexOf('. ');
+  return { tieu_de: cham > 0 && cham < 80 ? dong.slice(0, cham) : dong.slice(0, 80), noi_dung: s };
+}
+
+/** "Mai" là tên người (viết hoa giữa câu, hoặc liền một tên viết hoa khác), không phải ngày mai. */
+function laTenMai(o, truoc, sau) {
+  if (!/^\s+Mai$/.test(o)) return false; // "mai", "MAI", "ngày mai"
+  const dauCau = !truoc.trim() || /[.!?:\n]\s*$/.test(truoc) || /\n/.test(o);
+  return !dauCau || /^\s+[A-ZĐÀ-Ỹ][a-zà-ỹ]/.test(sau) && !/^\s+(Họp|Hẹn|Gặp|Đi|Nộp|Gọi|Làm)\s/.test(sau);
+}
+
+/** "QĐ 123/QĐ-PCPT ngày 12/3": ngày của văn bản, không phải hạn. */
+function ngayVanBan(o, truoc) {
+  return /^\s*ngay\s/.test(fold(o) + ' ') && /(^|\s)(qd|quyet dinh|cv|cong van|to trinh|nghi dinh|nd|thong tu|tt|van ban|vb|thong bao|tb|ke hoach|kh|hop dong|bien ban)\s(so\s)?\S*\d\S*$/.test(fold(truoc));
+}
+
 /** Làm gọn tiêu đề lấy từ tin nhắn: bỏ lời chào/mời ở đầu, từ nối còn sót sau khi đã tách ngày giờ. */
 export function cleanTitle(s) {
   let t = String(s || '').trim();
   t = t.replace(/^(?:thông báo|tb|nhắc nhở|nhắc|lưu ý|v\/v|về việc)\s*[:\-–]\s*/i, '');
-  t = t.replace(/^(?:trân trọng\s+)?(?:kính\s+|xin\s+)?(?:mời|gửi|thân gửi|chào)\s+(?:các\s+)?(?:anh chị em|anh chị|anh|chị|em|ông|bà|bạn|cô|chú|đồng chí|cả nhà|mọi người|cả phòng|thầy|cô giáo)(?:\s+[A-ZĐÀ-Ỹ][\p{L}]*)?\s*[,.:!]?\s*/iu, '');
+  t = t.replace(/^(?:trân trọng\s+)?(?:kính\s+|xin\s+)?(?:mời|thân gửi|chào|(?<=kính\s)gửi)\s+(?:các\s+)?(?:anh chị em|anh chị|anh|chị|em|ông|bà|bạn|cô|chú|đồng chí|cả nhà|mọi người|cả phòng|thầy|cô giáo)(?:\s+[A-ZĐÀ-Ỹ][\p{L}]*)?\s*[,.:!]?\s*/iu, '');
   t = t.replace(/^(?:tham\s+)?dự\s+/i, '');
   t = t.replace(/\s+(?:vào lúc|lúc|vào|ngày|trong|từ|tới|đến|hồi)(?=\s*(?:[,.;:!]|$))/gi, '');
   t = t.replace(/\s*([,;.])(?:\s*[,;.])+/g, '$1').replace(/[\s,;:.\-–]+$/, '').replace(/^[\s,;:.\-–]+/, '').replace(/\s{2,}/g, ' ');

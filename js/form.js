@@ -4,6 +4,7 @@ import { call } from './api.js';
 import { html, raw, esc, fold, whenLabel, fmtDate, today, addDays } from './util.js';
 import { openSheet, label, TABLE_META, toast, errorToast, closeSheet, butPheHtml } from './ui.js';
 import { butPheList } from './md.js';
+import { docNhap, xoaNhap, theoDoiNhap } from './nhap.js';
 import { askBox } from './claude.js';
 import { PRESETS, tenLap } from './laplai.js';
 import { THANH_PHO, TINH_CU } from './diadanh.js';
@@ -134,13 +135,19 @@ function changed(before, after) {
   return d;
 }
 
-/** Mở biểu mẫu. id = null để tạo mới (defaults = giá trị điền sẵn). */
-export function openRecord(table, id, defaults = {}) {
+/**
+ * Mở biểu mẫu. id = null để tạo mới (defaults = giá trị điền sẵn).
+ * phu: nội dung chưa lưu đặt đè lên (mở lại thay đổi bị từ chối); doi: coi như đã nhập dở; onLuu: gọi khi bấm Lưu.
+ */
+export function openRecord(table, id, defaults = {}, { phu = null, doi = false, onLuu } = {}) {
   const sch = store.schema()?.[table];
   if (!sch) { toast('Chưa tải xong dữ liệu, thử lại sau giây lát.'); return; }
   const rec = id ? store.get(table, id) : null;
   if (id && !rec) { toast('Không tìm thấy bản ghi (có thể đã bị lưu trữ).'); return; }
-  const v = rec || defaults;
+  const khoa = `form:${table}:${rec ? rec.id : 'moi' + (Object.keys(defaults).length ? '~' + JSON.stringify(defaults).slice(0, 200) : '')}`;
+  closeSheet({ swap: true });
+  const nhap = phu ? null : docNhap(khoa)?.data;
+  const v = { ...(rec || defaults), ...(phu || {}), ...(nhap?.gt || {}) };
   const fields = sch.fields;
   const usable = (k) => fields[k] && !HIDDEN.has(k) && fields[k].type !== 'sys';
   const base = (!rec && CREATE[table]) || PRIMARY[table] || [];
@@ -180,7 +187,15 @@ export function openRecord(table, id, defaults = {}) {
     el.dispatchEvent(new Event('change', { bubbles: true }));
     form.querySelectorAll(`[data-dq-for="${b.dataset.dqFor}"]`).forEach((x) => x.classList.toggle('on', x === b && b.dataset.dq !== 'x'));
   }));
-  const sheet = openSheet(form, { title, onClose: () => { if (location.hash.split('/').length > 2) history.replaceState(null, '', location.hash.split('/').slice(0, 2).join('/') || '#/hom-nay'); } });
+  const dau = JSON.stringify(readForm(form, fields));
+  const daDoi = () => doi || !!nhap || JSON.stringify(readForm(form, fields)) !== dau;
+  const theo = theoDoiNhap(form, () => {
+    if (!daDoi()) return { khoa, data: null };
+    const now = readForm(form, fields);
+    return { khoa, data: { table, id: rec ? rec.id : null, defaults, gt: rec ? changed(rec, now) : now } };
+  });
+  const xongNhap = () => { theo.dung(); xoaNhap(khoa); };
+  const sheet = openSheet(form, { title, canHoi: daDoi, onBo: xongNhap, onClose: () => { theo.cat(); theo.dung(); if (location.hash.split('/').length > 2) history.replaceState(null, '', location.hash.split('/').slice(0, 2).join('/') || '#/hom-nay'); } });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -196,6 +211,7 @@ export function openRecord(table, id, defaults = {}) {
       p = store.create(table, clean);
       toast(`Đã thêm ${TABLE_META[table].label.toLowerCase()}`);
     }
+    xongNhap(); onLuu?.();
     sheet.close();
     p.catch((err) => errorToast(err));
   });
@@ -217,8 +233,9 @@ export function openRecord(table, id, defaults = {}) {
       store.archive(table, rec.id).catch(errorToast);
       toast('Đã lưu trữ', { actionLabel: 'Hoàn tác', onAction: () => store.restore(table, rec.id) });
     }
-    sheet.close();
+    xongNhap(); sheet.close();
   });
+  if (nhap) toast('Đã khôi phục phần đang nhập dở');
   wireExtra(form, table, rec);
   if (table === 'dia_diem') wirePlaceTools(form);
   return sheet;

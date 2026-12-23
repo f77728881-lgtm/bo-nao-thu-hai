@@ -2,12 +2,13 @@
 // checklist tick ngay trên thẻ, trình soạn tự lưu khi đóng.
 import * as store from './store.js';
 import { html, raw, esc, fold, whenLabel } from './util.js';
-import { openSheet, toast, errorToast, onTyping } from './ui.js';
+import { openSheet, closeSheet, toast, errorToast, onTyping } from './ui.js';
 import { icon } from './icons.js';
 import { stripHtml, addPhotos, openPhoto, onPhotos, thumbUrl } from './photos.js';
 import { askBox } from './claude.js';
-import { mdNote, mdInline, wrapSel, prefixLines, htmlToMd, richCmd, fixCheck } from './md.js';
+import { mdNote, mdInline, mdPlain, wrapSel, prefixLines, htmlToMd, richCmd, fixCheck } from './md.js';
 import { relatedHtml } from './links.js';
+import { docNhap, luuNhap, xoaNhap, theoDoiNhap } from './nhap.js';
 import { PROMPT_LABEL, isPrompt, promptCardExtra, usePrompt, addStarterPrompts, promptPlain, promptVars } from './prompts.js';
 
 export const MAIN_LABELS = [
@@ -109,8 +110,10 @@ export function parseChecklist(text) {
     return m ? { done: m[1].toLowerCase() === 'x', text: m[2] } : { done: null, text: line };
   });
 }
-// Dạng danh sách việc khi loại là Checklist, hoặc mọi dòng có chữ đều là ô tích (ghi chú lẫn chữ thường + ô tích vẫn là văn bản).
-const isChecklist = (n) => n.loai === 'Checklist' || ((L) => L.length > 0 && L.every((l) => l.done !== null))(parseChecklist(n.noi_dung).filter((l) => l.done !== null || String(l.text || '').trim()));
+// Dạng danh sách việc khi mọi dòng có chữ đều là ô tích (hoặc loại Checklist còn trống).
+// Ghi chú lẫn chữ thường + ô tích luôn là văn bản, kể cả loại Checklist: mở ra đóng lại không biến dòng thường thành ô tích.
+const isChecklist = (n) => ((L) => (L.length ? L.every((l) => l.done !== null) : n.loai === 'Checklist'))(parseChecklist(n.noi_dung).filter((l) => l.done !== null || String(l.text || '').trim()));
+const mucTu = (text) => parseChecklist(text).filter((l) => l.done !== null || l.text.trim()).map((l) => ({ done: !!l.done, text: l.text }));
 const toChecklistText = (items) => items.filter((i) => i.text.trim() || i.done).map((i) => `- [${i.done ? 'x' : ' '}] ${i.text}`).join('\n');
 
 // ---------------- Màn danh sách ----------------
@@ -362,8 +365,22 @@ export function bindNotes(root, rerender) {
 }
 
 // ---------------- Trình soạn (tự lưu khi đóng, như Keep) ----------------
-export function openNote(id, { checklist = false, defaults = {} } = {}) {
+export function openNote(id, { checklist = false, defaults = {}, nhap = null } = {}) {
+  closeSheet({ swap: true }); // khung đang mở (nếu có) lưu và dọn nháp của nó trước
   let n = id ? store.get('ghi_chu', id) : null;
+  // Phần viết dở của lần trước (app bị tắt giữa chừng).
+  const khoa = () => 'ghi_chu:' + (n ? n.id : 'moi');
+  const catRieng = () => { const cu = docNhap('ghi_chu:moi'); if (cu && luuNhap('ghi_chu:moi-' + Date.now(), cu.data)) xoaNhap('ghi_chu:moi'); };
+  if (nhap || (!n && Object.keys(defaults).length)) catRieng(); else nhap = docNhap(khoa())?.data || null;
+  if (n && nhap) {
+    const g = nhap.goc || {};
+    if (nhap.st.noi_dung === n.noi_dung && nhap.st.tieu_de === n.tieu_de) { xoaNhap(khoa()); nhap = null; }
+    else if ((g.noi_dung || '') !== (n.noi_dung || '') || (g.tieu_de || '') !== (n.tieu_de || '')) {
+      // Ghi chú gốc đã đổi ở máy khác: không đè, mở phần viết dở thành ghi chú mới.
+      const cu = khoa(); catRieng(); n = null; luuNhap('ghi_chu:moi', nhap); xoaNhap(cu);
+      toast('Ghi chú gốc đã được sửa ở nơi khác, nên phần viết dở mở thành ghi chú mới.', { ms: 7000 });
+    }
+  }
   const startLabel = tab === PROMPT_LABEL || tab === '#3_Archive' ? tab : INBOX;
   const st = {
     tieu_de: n?.tieu_de || defaults.tieu_de || '',
@@ -373,7 +390,7 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
     nhan: n ? [...(n.nhan || [])] : [startLabel],
     url: n?.url || '',
     checklist: n ? isChecklist(n) : checklist,
-    loai: n?.loai && n.loai !== 'Checklist' ? n.loai : (tab === KHOI_TAB ? KHOI : tab === CH_TAB ? CAU_HOI : defaults.loai || 'Ghi chú'),
+    loai: n?.loai && (n.loai !== 'Checklist' || !isChecklist(n)) ? n.loai : (tab === KHOI_TAB ? KHOI : tab === CH_TAB ? CAU_HOI : defaults.loai || 'Ghi chú'),
     tom_tat: n?.tom_tat || '', ly_do: n?.ly_do || '', cau_hoi_id: n?.cau_hoi_id || '', du_an_id: n?.du_an_id || defaults.du_an_id || '',
     linh_vuc_id: n?.linh_vuc_id || defaults.linh_vuc_id || '',
     // Ghi chú đã có nội dung: mở ở chế độ đọc (đã định dạng); chạm vào chữ để sửa.
@@ -381,12 +398,16 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
   };
   st.place = n ? paraOf(n) : defaults.du_an_id ? '@du_an' : PARA_KEYS.includes(tab) && tab !== '@du_an' && tab !== '@linh_vuc' ? tab : INBOX;
   if (!n && !st.nhan.length) st.nhan = [INBOX];
-  let items = parseChecklist(st.noi_dung).filter((l) => l.done !== null || l.text.trim()).map((l) => ({ done: !!l.done, text: l.text }));
+  let items = mucTu(st.noi_dung);
+  if (nhap) { Object.assign(st, nhap.st, { editing: true }); items = nhap.items || mucTu(st.noi_dung); }
+  // Chữ gốc và chữ đọc lại từ ô soạn ngay sau khi vẽ: chưa sửa gì thì giữ nguyên chữ gốc (không chuẩn hóa ngầm).
+  let goc = { raw: st.noi_dung, seen: st.noi_dung };
 
   const box = document.createElement('div');
   box.className = 'note-editor';
+  let closing = null, theo = null, thoiNgheAnh = null;
   activeNote = id || null;
-  const sheet = openSheet(box, { title: n ? 'Ghi chú' : 'Ghi chú mới', onClose: () => { activeNote = null; document.querySelectorAll('.nx-row.on').forEach((x) => x.classList.remove('on')); save(); } });
+  const sheet = openSheet(box, { title: n ? 'Ghi chú' : 'Ghi chú mới', onClose: () => { activeNote = null; document.querySelectorAll('.nx-row.on').forEach((x) => x.classList.remove('on')); thoiNgheAnh?.(); save(); } });
   sheet.el.classList.add('note-sheet');
   sheet.el.querySelector('.sheet').classList.add(colorClass(st.mau));
 
@@ -450,28 +471,38 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
     if (moreOpen !== null) box.querySelector('.ne-more').open = moreOpen;
     box.querySelector('.ne-more').addEventListener('toggle', (e) => { moreOpen = e.target.open; });
     wire();
+    const muc = toChecklistText(items), r = box.querySelector('.ne-rich');
+    goc = st.checklist ? { raw: toChecklistText(mucTu(st.noi_dung)) === muc ? st.noi_dung : muc, seen: muc } : { raw: st.noi_dung, seen: r ? htmlToMd(r) : st.noi_dung };
+    theo?.hen();
   }
 
+  /** Đọc các ô đang gõ vào s, its (không đụng tới màn hình, nên gọi lúc đang gõ cũng được). */
+  function doc(s, its) {
+    const o = (sel, cu) => box.querySelector(sel)?.value ?? cu;
+    const giu = (v) => (v === goc.seen ? goc.raw : v);
+    s.tieu_de = o('.ne-title', s.tieu_de); s.url = o('.ne-url', s.url).trim();
+    if (s.checklist) {
+      box.querySelectorAll('.ne-item').forEach((inp) => { if (its[+inp.dataset.i]) its[+inp.dataset.i].text = inp.value; });
+      const them = o('.ne-new', '').trim();
+      if (them) its.push({ done: false, text: them });
+      s.noi_dung = giu(toChecklistText(its));
+    } else if (box.querySelector('.ne-rich')) s.noi_dung = giu(htmlToMd(box.querySelector('.ne-rich')));
+    else s.noi_dung = o('.ne-body', s.noi_dung);
+    s.tom_tat = o('.ne-sum', s.tom_tat); s.ly_do = o('.ne-why', s.ly_do);
+    s.du_an_id = o('.ne-proj', s.du_an_id); s.linh_vuc_id = o('.ne-area', s.linh_vuc_id); s.cau_hoi_id = o('.ne-q', s.cau_hoi_id);
+    return s;
+  }
   function collect() {
-    st.tieu_de = box.querySelector('.ne-title').value;
-    st.url = box.querySelector('.ne-url').value.trim();
-    if (st.checklist) {
-      box.querySelectorAll('.ne-item').forEach((inp) => { items[+inp.dataset.i].text = inp.value; });
-      const extra = box.querySelector('.ne-new')?.value.trim();
-      if (extra) { items.push({ done: false, text: extra }); box.querySelector('.ne-new').value = ''; }
-      st.noi_dung = toChecklistText(items);
-    } else if (box.querySelector('.ne-rich')) {
-      st.noi_dung = htmlToMd(box.querySelector('.ne-rich'));
-    } else if (box.querySelector('.ne-body')) {
-      st.noi_dung = box.querySelector('.ne-body').value;
-    }
-    st.tom_tat = box.querySelector('.ne-sum')?.value ?? st.tom_tat;
-    st.ly_do = box.querySelector('.ne-why')?.value ?? st.ly_do;
-    st.du_an_id = box.querySelector('.ne-proj')?.value ?? st.du_an_id;
-    st.linh_vuc_id = box.querySelector('.ne-area')?.value ?? st.linh_vuc_id;
-    st.cau_hoi_id = box.querySelector('.ne-q')?.value ?? st.cau_hoi_id;
+    doc(st, items);
+    const moi = box.querySelector('.ne-new'); if (moi) moi.value = '';
     const lab = box.querySelector('.ne-label')?.value.trim().replace(/,/g, ' ');
     if (lab && !st.nhan.includes(lab)) st.nhan.push(lab);
+  }
+  /** Ảnh chụp nội dung hiện tại để cất nháp (bỏ trạng thái hiển thị). */
+  function chup() {
+    const its = items.map((x) => ({ ...x }));
+    const { editing, showSum, ...s } = doc({ ...st, nhan: [...st.nhan] }, its);
+    return { st: s, items: its };
   }
 
   function wire() {
@@ -511,7 +542,7 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
       fixCheck(rich);
       rich.addEventListener('keyup', markActive); rich.addEventListener('mouseup', markActive); rich.addEventListener('touchend', () => setTimeout(markActive, 50));
       // Chạm ô tích: đánh dấu xong / chưa
-      rich.addEventListener('click', (e) => { const bx = e.target.closest('.md-box'); if (!bx) return; const li = bx.parentElement; li.classList.toggle('done'); bx.textContent = li.classList.contains('done') ? '✓' : ''; });
+      rich.addEventListener('click', (e) => { const bx = e.target.closest('.md-box'); if (!bx) return; const li = bx.parentElement; li.classList.toggle('done'); bx.textContent = li.classList.contains('done') ? '✓' : ''; theo?.hen(); });
       // Dán: chỉ lấy chữ thường (tránh mang định dạng lạ từ web/Word)
       rich.addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text/plain'); if (t == null) return; e.preventDefault(); document.execCommand('insertText', false, t); });
     }
@@ -528,8 +559,8 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
     box.querySelector('[data-voice]')?.addEventListener('click', (e) => dictate(e.currentTarget, box.querySelector('.ne-rich') || box.querySelector('.ne-body')));
     box.querySelector('[data-mode]').onclick = () => {
       collect();
-      if (st.checklist) { st.noi_dung = items.map((i) => i.text).join('\n'); st.checklist = false; }
-      else { items = st.noi_dung.split('\n').filter((x) => x.trim()).map((t) => ({ done: false, text: t.replace(/^\s*[-*•]\s*/, '') })); st.checklist = true; }
+      if (st.checklist) { st.noi_dung = items.map((i) => i.text).join('\n'); st.checklist = false; if (st.loai === 'Checklist') st.loai = 'Ghi chú'; }
+      else { items = st.noi_dung.split('\n').filter((x) => x.trim()).map((t) => ({ done: false, text: t.replace(/^\s*[-*•]\s*(\[( |x|X)\]\s?)?/, '') })).map((x, i) => ({ ...x, done: !!mucTu(st.noi_dung)[i]?.done })); st.noi_dung = toChecklistText(items); st.checklist = true; }
       render();
     };
     box.querySelectorAll('.ne-items input[type=checkbox]').forEach((c) => c.onchange = () => { collect(); items[+c.dataset.i].done = c.checked; render(); });
@@ -555,7 +586,7 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
       ta.value = ta.value.slice(0, a) + ins + ta.value.slice(b); ta.focus(); ta.selectionStart = ta.selectionEnd = a + ins.length;
     });
     box.querySelector('[data-trash]')?.addEventListener('click', async () => {
-      closing = 'trash';
+      closing = 'trash'; theo.dung(); xoaNhap(khoa());
       sheet.close();
       try {
         await store.archive('ghi_chu', n.id);
@@ -565,11 +596,14 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
     box.querySelector('[data-totask]')?.addEventListener('click', async () => {
       collect();
       try {
-        await store.create('viec', { ten: st.tieu_de || st.noi_dung.split('\n')[0].slice(0, 120), mo_ta: st.noi_dung });
-        toast('Đã tạo việc từ ghi chú', { kind: 'ok' });
+        const pl = placeData(), noi = {};
+        ['du_an_id', 'linh_vuc_id'].forEach((k) => { if (pl[k]) noi[k] = pl[k]; });
+        const v = await store.createRec('viec', { ten: (st.tieu_de || mdPlain(st.noi_dung).split('\n').find((x) => x.trim()) || 'Việc từ ghi chú').trim().slice(0, 120), mo_ta: st.noi_dung, ...noi });
+        // Nối hai chiều: ghi chú hiện "Việc tạo từ ghi chú", việc hiện ghi chú gốc.
+        await store.update('ghi_chu', n.id, { lien_ket: [...new Set([...(store.get('ghi_chu', n.id)?.lien_ket || []), v.id])] });
+        toast('Đã tạo việc, có liên kết về ghi chú này', { kind: 'ok', actionLabel: 'Mở việc', onAction: () => document.dispatchEvent(new CustomEvent('bnth-open', { detail: 'viec/' + (store.get('viec', v.id)?.id || v.id) })) });
       } catch (err) { errorToast(err); }
     });
-    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sheet.close(); });
     box.querySelector('[data-ph-input]').onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; attach(fs); };
     box.querySelectorAll('[data-photo]').forEach((b) => b.onclick = () => openPhoto(b.dataset.photo, n?.id));
   }
@@ -597,9 +631,9 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
     };
     ['du_an_id', 'linh_vuc_id'].forEach((k) => { if (!data[k]) delete data[k]; });
     try {
-      const rec = await store.create('ghi_chu', data);
-      if (!rec) { toast('Đang mất mạng: lưu ghi chú trước rồi thêm ảnh sau nhé.', { kind: 'error' }); return null; }
-      n = rec; st.tieu_de = rec.tieu_de;
+      const rec = await store.createRec('ghi_chu', data);
+      n = rec; st.tieu_de = rec.tieu_de; xoaNhap('ghi_chu:moi'); theo.hen();
+      if (rec.id.startsWith('tmp-')) { toast('Đang mất mạng: ghi chú đã giữ trên máy, có mạng rồi thêm ảnh nhé.', { kind: 'error' }); return null; }
       return n;
     } catch (err) { errorToast(err); return null; }
   }
@@ -616,16 +650,17 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
     const fs = [...(e.clipboardData?.files || [])].filter((f) => /^image\//.test(f.type));
     if (fs.length) { e.preventDefault(); attach(fs); }
   });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sheet.close(); });
   box.addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) { const f = box.querySelector('[data-finish]'); if (f) f.hidden = false; } });
   box.addEventListener('focusout', () => setTimeout(() => { if (!box.contains(document.activeElement) || !document.activeElement.matches('input, textarea')) { const f = box.querySelector('[data-finish]'); if (f) f.hidden = true; } }, 120));
   box.addEventListener('click', (e) => { if (!e.target.closest('[data-popbox],[data-pop]')) box.querySelectorAll('[data-popbox]').forEach((x) => { x.hidden = true; }); });
   const refreshStrip = () => { const el = box.querySelector('.ne-photos'); if (el && n && box.isConnected) el.innerHTML = stripHtml(store.get('ghi_chu', n.id) || n, { editable: true })?.__raw || ''; box.querySelectorAll('[data-photo]').forEach((b) => b.onclick = () => openPhoto(b.dataset.photo, n?.id)); };
-  onPhotos(refreshStrip);
+  thoiNgheAnh = onPhotos(refreshStrip);
 
-  let closing = null;
   async function save() {
     if (closing === 'trash') return;
-    try { collect(); } catch { return; }
+    try { collect(); } catch { theo.cat(); return; }
+    theo.dung();
     const data = {
       tieu_de: st.tieu_de.trim(), noi_dung: st.noi_dung, mau: st.mau, ghim: st.ghim, url: st.url,
       loai: st.checklist ? 'Checklist' : st.loai, tom_tat: st.tom_tat.trim(), ly_do: st.ly_do.trim(), cau_hoi_id: st.cau_hoi_id, ...placeData()
@@ -634,17 +669,24 @@ export function openNote(id, { checklist = false, defaults = {} } = {}) {
       if (n) {
         const diff = {};
         for (const k of Object.keys(data)) if (JSON.stringify(n[k] ?? '') !== JSON.stringify(data[k] ?? '')) diff[k] = data[k];
-        if (Object.keys(diff).length) await store.update('ghi_chu', n.id, diff);
+        const p = Object.keys(diff).length ? store.update('ghi_chu', n.id, diff) : null; // đã vào hàng chờ gửi trên máy
+        xoaNhap(khoa()); await p;
       } else {
-        if (!data.tieu_de && !data.noi_dung.trim()) return; // ghi chú trống: bỏ, như Keep
+        if (!data.tieu_de && !data.noi_dung.trim()) { xoaNhap(khoa()); return; } // ghi chú trống: bỏ, như Keep
         ['url', 'tom_tat', 'ly_do', 'du_an_id', 'linh_vuc_id', 'cau_hoi_id'].forEach((k) => { if (!data[k]) delete data[k]; });
-        await store.create('ghi_chu', data);
+        const p = store.create('ghi_chu', data); xoaNhap(khoa()); await p;
         toast(`Đã lưu vào ${paraName(paraOf(data))}`, { kind: 'ok' });
       }
     } catch (err) { errorToast(err); }
   }
 
   render();
+  const dau = JSON.stringify(chup()), vanGoc = { tieu_de: n?.tieu_de || '', noi_dung: n?.noi_dung || '' };
+  theo = theoDoiNhap(box, () => {
+    const c = chup(), trong = !c.st.tieu_de.trim() && !c.st.noi_dung.trim();
+    return { khoa: khoa(), data: (!nhap && JSON.stringify(c) === dau) || (!n && trong) ? null : { ...c, goc: vanGoc } };
+  });
+  if (nhap) { theo.cat(); toast('Đã khôi phục phần đang viết dở'); }
   setTimeout(() => (n ? null : (box.querySelector('.ne-new') || box.querySelector('.ne-rich') || box.querySelector('.ne-body'))?.focus()), 80);
   return sheet;
 }

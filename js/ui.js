@@ -86,15 +86,18 @@ export function errorToast(e) {
 const SHEET_STATE = 'bnthSheet';
 let popSkip = false, backTimer = null;
 const sheetInHistory = () => !!(history.state && history.state[SHEET_STATE]);
+const themBuoc = () => { try { history.pushState({ ...(history.state || {}), [SHEET_STATE]: 1 }, '', location.href); } catch (e) { /* bỏ qua */ } };
 window.addEventListener('popstate', () => {
-  if (popSkip) { popSkip = false; return; }
   const w = document.querySelector('.sheet-wrap:not(.closing)');
-  if (w) w._close?.({ fromPop: true });
+  // Lùi bước của khung vừa đóng. Khung khác đã mở trong lúc chờ: thêm lại bước cho nó, nếu không Back sẽ thoát app.
+  if (popSkip) { popSkip = false; if (w && !sheetInHistory()) themBuoc(); return; }
+  if (w) (w._boQua || w._close)?.({ fromPop: true });
 });
-export function openSheet(content, { title = '', onClose } = {}) {
+/** canHoi(): có nội dung chưa lưu → hỏi trước khi người dùng tự đóng khung; onBo(): người dùng đồng ý bỏ. */
+export function openSheet(content, { title = '', onClose, canHoi, onBo } = {}) {
   closeSheet({ swap: true });
   clearTimeout(backTimer);
-  if (!sheetInHistory()) { try { history.pushState({ ...(history.state || {}), [SHEET_STATE]: 1 }, '', location.href); } catch (e) { /* bỏ qua */ } }
+  if (!sheetInHistory()) themBuoc();
   const wrap = document.createElement('div');
   wrap.className = 'sheet-wrap';
   wrap.innerHTML = `<div class="sheet-backdrop"></div><section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -126,12 +129,21 @@ export function openSheet(content, { title = '', onClose } = {}) {
       backTimer = setTimeout(() => { if (!document.querySelector('.sheet-wrap:not(.closing)')) { popSkip = true; history.back(); } }, 0);
     }
     wrap.classList.add('closing'); setTimeout(() => wrap.remove(), 180); onClose?.(); document.removeEventListener('keydown', onKey); vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
-  wrap.querySelector('.sheet-backdrop').onclick = () => close();
-  wrap.querySelector('[data-close]').onclick = () => close();
+  // Người dùng tự đóng (chạm nền, ✕, Esc, vuốt Back); mã gọi close() sau khi lưu thì không hỏi.
+  const boQua = (o = {}) => {
+    if (wrap._closed) return;
+    if (canHoi?.() && !confirm('Nội dung đang nhập chưa lưu. Bỏ luôn?')) {
+      if (o.fromPop) themBuoc();
+      return;
+    }
+    onBo?.(); close(o);
+  };
+  const onKey = (e) => { if (e.key === 'Escape') boQua(); };
+  wrap.querySelector('.sheet-backdrop').onclick = () => boQua();
+  wrap.querySelector('[data-close]').onclick = () => boQua();
   document.addEventListener('keydown', onKey);
   document.body.appendChild(wrap);
-  wrap._close = close;
+  wrap._close = close; wrap._boQua = boQua;
   requestAnimationFrame(() => wrap.classList.add('open'));
   return { el: wrap, body, close: () => close() };
 }

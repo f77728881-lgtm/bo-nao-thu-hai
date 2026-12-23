@@ -183,7 +183,7 @@ function placeRow(p) {
 
 /** Ảnh bìa: mã ảnh trong kho (tải lên từ máy) hoặc link https. */
 const isPhotoId = (v) => /^(\d{4}|demo)\//.test(String(v || ''));
-const coverUrl = (v, big = false) => (isPhotoId(v) ? (big ? fullUrl(v) : thumbUrl(v)) : encodeURI(v));
+const coverUrl = (v, big = false) => (isPhotoId(v) ? (big ? fullUrl(v) : thumbUrl(v)) : encodeURI(v).replace(/'/g, '%27').replace(/[()]/g, encodeURIComponent));
 
 /** Ảnh có sẵn của chuyến đi để chọn làm bìa: ảnh nhật ký và ảnh check-in ở các địa điểm của chuyến. */
 function tripPhotos(t) {

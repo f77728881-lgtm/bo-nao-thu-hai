@@ -63,6 +63,12 @@ export function fold(s) {
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 
+/** Địa chỉ đưa vào href/src: chặn javascript:, vbscript:, data: (trừ ảnh). */
+export function urlAnToan(u) {
+  const s = String(u ?? '').replace(/[\u0000-\u0020]/g, '');
+  return /^(javascript|vbscript|data(?!:image\/(png|jpe?g|webp|gif))):?/i.test(s) && /^[a-z]+:/i.test(s) ? '#' : u;
+}
+
 /** Thẻ HTML từ chuỗi mẫu, tự thoát giá trị (dùng raw() để chèn HTML tin cậy). */
 export function html(strings, ...vals) {
   const isRaw = (x) => x !== null && typeof x === 'object' && '__raw' in x;
@@ -73,7 +79,7 @@ export function html(strings, ...vals) {
       const v = vals[i];
       if (isRaw(v)) out += v.__raw;
       else if (Array.isArray(v)) out += v.map((x) => (isRaw(x) ? x.__raw : esc(x))).join('');
-      else out += esc(v);
+      else out += esc(/(?:href|src)="$/.test(s) ? urlAnToan(v) : v);
     }
   });
   return { __raw: out };

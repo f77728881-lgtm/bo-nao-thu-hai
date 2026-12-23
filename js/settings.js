@@ -6,6 +6,7 @@ import { toast } from './ui.js';
 import * as store from './store.js';
 import { Auth, isDemo } from './api.js';
 import { icon } from './icons.js';
+import { xuatNhapCard, bindXuatNhap } from './xuatnhap.js';
 
 const KEY = 'bnth.prefs';
 export const ACCENTS = [
@@ -162,12 +163,15 @@ export function settingsView() {
         <p class="row-meta">${backupLine()}</p>
         <div class="opts"><button class="btn btn-ghost" data-backup-now>Sao lưu ngay</button></div>
         ${backup.msg ? html`<p class="hint">${backup.msg}</p>` : ''}
+        <p class="hint">Bấm nút thì dữ liệu mới nhất được chép sang Google Drive rồi mới sao lưu. Bản tự động hằng tuần lấy dữ liệu lúc 1 giờ sáng Chủ nhật. Bản trên Drive không có Tài chính và ảnh; muốn giữ các phần đó thì dùng mục Xuất dữ liệu.</p>
         ${backup.data && backup.data.ban_sao.length ? html`<ul class="backup-list">${backup.data.ban_sao.map((b) => html`<li><a href="${b.url}" target="_blank" rel="noopener">${b.ten} · ${fmt(b.luc)}</a></li>`)}</ul>` : ''}
       </section>
+      ${xuatNhapCard()}
     </div>`;
 }
 
 export function bindSettings(root, rerender) {
+  bindXuatNhap(root, rerender);
   root.querySelectorAll('[data-lock]').forEach((b) => b.addEventListener('click', async () => {
     const k = b.dataset.lock;
     if (k === 'pin') setupPin(rerender);
@@ -258,7 +262,7 @@ export function bindSettings(root, rerender) {
   }
   root.querySelector('[data-backup-now]')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Đang sao lưu…';
-    try { backup.data = await store.action('sao_luu', { chay: true }); backup.msg = 'Đã sao lưu xong.'; }
+    try { backup.data = await store.action('sao_luu', { chay: true }); backup.msg = `Đã sao lưu xong, dữ liệu lấy lúc ${new Date(backup.data.du_lieu_luc || Date.now()).toLocaleString('vi-VN')}.`; }
     catch (err) { backup.msg = 'Sao lưu lỗi: ' + (err.message || err); }
     rerender();
   });

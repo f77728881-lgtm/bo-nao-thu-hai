@@ -16,7 +16,8 @@ const state = {
   syncing: false,
   online: navigator.onLine,
   luuLoi: false,       // máy không cất được dữ liệu (hết chỗ…): báo ngay thay vì im lặng
-  error: null
+  error: null,
+  ban: 0               // tăng mỗi khi dữ liệu thật sự đổi: màn hình chỉ vẽ lại khi số này đổi
 };
 
 const subs = new Set();
@@ -55,11 +56,30 @@ function ghi(fn) {
     () => { if (!state.luuLoi) { state.luuLoi = true; emit(); } return false; });
 }
 
+// Mỗi bản ghi một khóa "r:<bảng>:<mã>": sửa một ghi chú chỉ ghi lại đúng ghi chú đó, không ghi lại cả kho.
+const RK = 'r:';
+const canGhi = new Set(); // khóa bản ghi đã đổi, chưa cất xuống máy
+let schemaDaGhi = null;
+/** Mọi thay đổi bản ghi trên máy đi qua hai hàm này. */
+function dat(t, id, rec) { state.tables[t].set(id, rec); canGhi.add(t + ':' + id); state.ban++; }
+function go(t, id) { if (state.tables[t].delete(id)) { canGhi.add(t + ':' + id); state.ban++; } }
+
 let saveTimer = null;
 function persistNow() {
   clearTimeout(saveTimer); saveTimer = null;
-  const tables = Object.fromEntries(TABLES.map((t) => [t, [...state.tables[t].values()]]));
-  return ghi((o) => o.put({ tables, schema: state.schema, schemaAt: state.schemaAt, since: state.since, outbox: [], failed: state.failed, lastSync: state.lastSync }, 'state'));
+  const keys = [...canGhi], sc = state.schema; canGhi.clear();
+  // Bản ghi và mốc đồng bộ nằm chung một giao dịch: hoặc vào đủ, hoặc không vào gì.
+  return ghi((o) => {
+    keys.forEach((key) => {
+      const i = key.indexOf(':'), rec = state.tables[key.slice(0, i)].get(key.slice(i + 1));
+      if (!rec) { o.delete(RK + key); return; }
+      // Cửa sổ khác đã cất bản mới hơn: không đè bằng bản cũ.
+      const q = o.get(RK + key);
+      q.onsuccess = () => { if (!(q.result && q.result.updated_at > rec.updated_at)) o.put(rec, RK + key); };
+    });
+    if (sc !== schemaDaGhi) o.put(sc, 'schema');
+    return o.put({ v: 2, schemaAt: state.schemaAt, since: state.since, failed: state.failed, lastSync: state.lastSync }, 'meta');
+  }).then((duoc) => { if (duoc) schemaDaGhi = sc; else keys.forEach((k) => canGhi.add(k)); return duoc; });
 }
 function persist() { clearTimeout(saveTimer); saveTimer = setTimeout(persistNow, 300); }
 
@@ -93,9 +113,9 @@ export function titleOf(table, rec) {
 // ---------------- Khởi động + đồng bộ ----------------
 export async function init() {
   // Bản demo tạo dữ liệu mới mỗi lần mở: không dùng bản sao cũ.
-  const saved = isDemo() ? null : await idbGet('state');
+  if (isDemo()) ghi((o) => o.delete(IDBKeyRange.bound(RK, RK + '\uffff'))); // demo tạo dữ liệu mới mỗi lần mở
+  const saved = isDemo() ? null : await docKho();
   if (saved) {
-    TABLES.forEach((t) => ((saved.tables || {})[t] || []).forEach((r) => state.tables[t].set(r.id, r)));
     state.schema = saved.schema; state.schemaAt = saved.schemaAt || 0; state.since = saved.since || ''; state.failed = saved.failed || []; state.lastSync = saved.lastSync || 0;
   }
   if (!isDemo()) {
@@ -107,6 +127,23 @@ export async function init() {
   window.addEventListener('online', () => { state.online = true; emit(); sync(); });
   window.addEventListener('offline', () => { state.online = false; emit(); });
   emit();
+}
+
+/** Đọc kho trên máy. Kho kiểu cũ (cả kho trong một khóa "state") được chuyển sang từng bản ghi; bản cũ chỉ bỏ sau khi lần mở sau đọc được kho mới. */
+async function docKho() {
+  const meta = await idbGet('meta');
+  if (meta) {
+    const [schema, ds, khoa] = await Promise.all([idbGet('schema'), giaoDich('readonly', (o) => o.getAll(IDBKeyRange.bound(RK, RK + '\uffff'))), giaoDich('readonly', (o) => o.getAllKeys(IDBKeyRange.bound(RK, RK + '\uffff')))]);
+    ds.forEach((rec, i) => { const t = khoa[i].slice(2, khoa[i].indexOf(':', 2)); state.tables[t]?.set(rec.id, rec); });
+    schemaDaGhi = schema;
+    ghi((o) => o.delete('state'));
+    return { ...meta, schema };
+  }
+  const cu = await idbGet('state');
+  if (!cu) return null;
+  TABLES.forEach((t) => ((cu.tables || {})[t] || []).forEach((rec) => dat(t, rec.id, rec)));
+  persist();
+  return cu;
 }
 
 /** Nạp hàng chờ của lần mở trước; dựng lại phần hiển thị nếu app bị tắt trước khi kịp lưu bản sao. */
@@ -121,9 +158,9 @@ async function napHangCho(saved) {
   state.outbox = ops.sort((a, b) => a.at - b.at || (a.k < b.k ? -1 : 1));
   state.outbox.forEach((o) => {
     const T = state.tables[o.table]; if (!T) return;
-    if (o.op === 'create' && !T.has(o.tmpId)) T.set(o.tmpId, banTam(o.data, o.tmpId, o.luc));
+    if (o.op === 'create' && !T.has(o.tmpId)) dat(o.table, o.tmpId, banTam(o.data, o.tmpId, o.luc));
   });
-  state.outbox.forEach((o) => { const T = state.tables[o.table], c = T?.get(o.id); if (c) T.set(o.id, apOp(c, o)); });
+  state.outbox.forEach((o) => { const T = state.tables[o.table], c = T?.get(o.id); if (c) dat(o.table, c.id, apOp(c, o)); });
   moCoi = [];
   TABLES.forEach((t) => state.tables[t].forEach((rec, id) => { if (id.startsWith('tmp-') && !state.outbox.some((o) => o.tmpId === id)) moCoi.push([t, id]); }));
   if (saved && saved.outbox && saved.outbox.length) persistNow();
@@ -138,10 +175,12 @@ function xuLyMoCoi() {
     if (!Object.keys(data).length) return;
     const giong = (r) => !r.id.startsWith('tmp-') && ['ten', 'tieu_de', 'noi_dung', 'so_hieu', 'ngay'].every((k) => (data[k] || '') === (r[k] || ''));
     if (![...state.tables[t].values()].some(giong)) keepFailed({ op: 'create', table: t, data }, { message: 'Lần trước app bị tắt khi đang gửi, máy chủ chưa có bản ghi này' });
-    state.tables[t].delete(id);
+    go(t, id);
   });
   if (ds.length) persistNow();
 }
+
+const giongHet = (a, b) => { const x = Object.keys(a), y = Object.keys(b); return x.length === y.length && y.every((k) => a[k] === b[k] || JSON.stringify(a[k]) === JSON.stringify(b[k])); };
 
 let syncStarted = 0;
 export async function sync() {
@@ -152,14 +191,17 @@ export async function sync() {
     await flushOutbox();
     // Lược đồ: tải lại khi máy chủ có bảng mới (app cài từ trước) hoặc đã quá 1 ngày.
     if (!state.schema || TABLES.some((t) => !state.schema[t]) || Date.now() - (state.schemaAt || 0) > 864e5) {
-      state.schema = await call('schema'); state.schemaAt = Date.now();
+      state.schema = await call('schema'); state.schemaAt = Date.now(); state.ban++;
     }
     const res = await call('sync', { since: state.since });
     for (const t of Object.keys(res.tables)) {
       if (!state.tables[t]) continue;
       for (const r of res.tables[t]) {
         const cur = state.tables[t].get(r.id);
-        if (!cur || !cur.updated_at || cur.updated_at <= r.updated_at) state.tables[t].set(r.id, phuCho(t, r));
+        if (cur && cur.updated_at && cur.updated_at > r.updated_at) continue;
+        // Máy chủ luôn gửi lại phần đổi trong 2 phút cuối: bản y hệt thì bỏ qua, khỏi vẽ lại màn hình.
+        const moi = phuCho(t, r);
+        if (!cur || !giongHet(cur, moi)) dat(t, r.id, moi);
       }
     }
     state.since = res.server_time;
@@ -184,13 +226,14 @@ const thatData = (d) => Object.fromEntries(Object.entries(d || {}).map(([k, v]) 
 
 const banTam = (data, tmpId, luc) => ({ ...data, id: tmpId, created_at: luc, updated_at: luc, archived: false, _pending: true });
 const apOp = (rec, o) => (o.op === 'update' ? { ...rec, ...o.data, _pending: true } : o.op === 'archive' ? { ...rec, archived: true, _pending: true } : o.op === 'restore' ? { ...rec, archived: false, _pending: true } : rec);
+const SO_TRUNG = new Set(['tieu_de', 'noi_dung', 'tom_tat', 'anh', 'lien_ket']), CHU = ['tieu_de', 'noi_dung', 'tom_tat'];
 /** Bản từ máy chủ + các thay đổi còn chờ gửi của chính bản ghi đó (để màn hình không lùi về chữ cũ). */
 const phuCho = (table, rec, tru) => state.outbox.reduce((r, o) => (o !== tru && o.table === table && o.id === rec.id ? apOp(r, o) : r), rec);
 
 function taoTam(table, data) {
   const tmpId = `tmp-${Date.now().toString(36)}-${tmpSeq++}`, luc = new Date().toISOString();
   data = thatData(data);
-  state.tables[table].set(tmpId, banTam(data, tmpId, luc));
+  dat(table, tmpId, banTam(data, tmpId, luc));
   emit();
   return { op: 'create', table, data, tmpId, luc };
 }
@@ -203,23 +246,29 @@ export async function createRec(table, data) {
   return (await send(op)) || get(table, op.tmpId);
 }
 
-export async function update(table, id, data) {
+/**
+ * goc (ghi chú): chữ mà người dùng nhìn thấy lúc bắt đầu sửa; không truyền thì lấy bản đang có trên máy.
+ * Máy chủ so goc với bản của mình để biết máy khác đã sửa trước hay chưa.
+ */
+export async function update(table, id, data, { goc } = {}) {
   id = that(id); data = thatData(data);
   const cur = state.tables[table].get(id);
-  if (cur) state.tables[table].set(id, { ...cur, ...data, _pending: true });
+  if (cur) dat(table, id, { ...cur, ...data, _pending: true });
+  if (table === 'ghi_chu' && (goc || cur)) goc = Object.fromEntries(Object.keys(data).filter((k) => SO_TRUNG.has(k)).map((k) => [k, (goc || cur)[k] ?? (Array.isArray(data[k]) ? [] : '')]));
+  else goc = undefined;
   emit();
   if (id.startsWith('tmp-')) {
     // Lệnh tạo còn nằm chờ, chưa gửi lần nào: gộp luôn. Đã gửi (hoặc đang gửi) thì xếp lệnh sửa sau nó.
     const q = state.outbox.find((o) => o.op === 'create' && o.tmpId === id);
     if (q && !q.daGui) { Object.assign(q.data, data); catOp(q); persist(); return cur; }
   }
-  return send({ op: 'update', table, id, data });
+  return send({ op: 'update', table, id, data, ...(goc && Object.keys(goc).length ? { goc } : {}) });
 }
 
 function doiLuuTru(op, table, id) {
   id = that(id);
   const cur = state.tables[table].get(id);
-  if (cur) state.tables[table].set(id, { ...cur, archived: op === 'archive' });
+  if (cur) dat(table, id, { ...cur, archived: op === 'archive' });
   emit();
   return send({ op, table, id });
 }
@@ -246,14 +295,18 @@ function send(op) {
 }
 const traLoi = (op, kieu, v) => { const c = cho.get(op.k); cho.delete(op.k); c?.[kieu](v); };
 
+const trungSubs = new Set();
+/** Báo khi máy chủ tách một ghi chú thành hai bản vì hai máy cùng sửa: { goc, sao, daXoa }. */
+export const onTrung = (fn) => { trungSubs.add(fn); return () => trungSubs.delete(fn); };
+
 async function runOp(op) {
   let res;
   if (op.op === 'create') res = await call('create', { table: op.table, data: op.data, ma_gui: op.k });
-  else if (op.op === 'update') res = await call('update', { table: op.table, id: op.id, data: op.data });
+  else if (op.op === 'update') res = await call('update', { table: op.table, id: op.id, data: op.data, ...(op.goc ? { goc: op.goc, ma_gui: op.k } : {}) });
   else res = await call(op.op, { table: op.table, id: op.id });
   const rec = res.item;
   if (op.tmpId) {
-    state.tables[op.table].delete(op.tmpId);
+    go(op.table, op.tmpId);
     tmpMap.set(op.tmpId, rec.id);
     // Các lệnh sau trỏ tới id tạm → đổi sang id thật.
     // …kể cả trường tham chiếu (vd check-in trỏ tới địa điểm vừa tạo khi mất mạng).
@@ -264,7 +317,14 @@ async function runOp(op) {
     });
     doiMaNhap(op.tmpId, rec.id);
   }
-  state.tables[op.table].set(rec.id, phuCho(op.table, rec, op));
+  if (res.ban_sao) {
+    // Máy khác đã sửa trước: chữ của máy này nằm ở bản riêng. Các lần sửa chữ còn chờ của máy này đi tiếp vào bản riêng đó.
+    const sao = res.ban_sao;
+    state.outbox.forEach((o) => { if (o !== op && o.op === 'update' && o.id === rec.id && CHU.some((k) => k in o.data)) { o.id = sao.id; catOp(o); } });
+    dat(op.table, sao.id, phuCho(op.table, sao, op));
+    trungSubs.forEach((fn) => fn({ goc: rec.id, sao: sao.id, daXoa: !!rec.archived }));
+  }
+  dat(op.table, rec.id, phuCho(op.table, rec, op));
   if (res.warning) state.error = new ApiError('CANH_BAO', res.warning);
   if (rec.cal_pending === '1') scheduleCalendarFlush();
   if (res.lien_quan || res.trung) setTimeout(() => sync(), 400); // máy chủ tự tạo/sửa bản ghi liên quan (vd việc từ văn bản)
@@ -294,10 +354,10 @@ function tuChoi(op, e) {
     state.outbox = state.outbox.filter((o) => !sau.includes(o));
     keepFailed(op, e);
     sau.forEach((o) => { boOp(o); traLoi(o, 'ok', null); });
-    state.tables[op.table].delete(op.tmpId);
+    go(op.table, op.tmpId);
   } else {
     keepFailed(op, e);
-    call('get', { table: op.table, id: op.id }).then((r) => { state.tables[op.table].set(r.item.id, phuCho(op.table, r.item)); persist(); emit(); }).catch(() => {});
+    call('get', { table: op.table, id: op.id }).then((r) => { dat(op.table, r.item.id, phuCho(op.table, r.item)); persist(); emit(); }).catch(() => {});
   }
   state.error = e;
 }

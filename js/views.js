@@ -6,7 +6,7 @@ import { html, raw, today, addDays, dayOf, weekdayName, fmtDate, fold, pad, vnNo
 import { taskRow, docRow, eventRow, genericRow, section, TABLE_META, quadrant, areaName } from './ui.js';
 import { lunarInfo, hourChiIndex } from './lunar.js';
 import { icon } from './icons.js';
-import { todayReadCard } from './reading.js';
+import { todayReadCard, running as dangDoc } from './reading.js';
 import { marketChips } from './market.js';
 import { upcomingTripCard } from './travel.js';
 import { goiYCard } from './ketnoi_ui.js';
@@ -107,7 +107,7 @@ export function todayView() {
   if (statFilter === 'quahan') body = section('Quá hạn', overdue.map((v) => taskRow(v)), { empty: 'Không có việc quá hạn 👏' });
   else if (statFilter === 'homnay') body = agendaSection;
   else if (statFilter === 'daxong') body = section('Đã xong hôm nay', doneToday.map((v) => taskRow(v)), { empty: 'Chưa xong việc nào hôm nay.' });
-  else body = html`
+  else body = !overdue.length && !docs.length ? raw('') : html`
       ${section('Quá hạn', overdue.map((v) => taskRow(v)), { limit: 5 })}
       ${section('Văn bản sắp hạn (7 ngày)', docs.map(docRow), { limit: 5 })}`; // Lịch & việc hôm nay nằm trong Bàn làm việc
 
@@ -119,26 +119,24 @@ export function todayView() {
       ${stat('homnay', todayCount, 'hôm nay')}
       ${stat('daxong', doneToday.length, 'đã xong', 'stat-green')}
     </div>${statFilter ? html`<p class="hint filter-hint">Đang lọc. Chạm lại ô số để xem đầy đủ.</p>` : ''}`;
-  const off = !(personal && !statFilter);
+  // Bốn khối: đầu trang · Bàn làm việc · Cần xử lý · Cá nhân. Thứ ít dùng gập vào "Xem thêm", dòng tóm tắt ghi rõ có gì bên trong.
+  const co = (x) => x && (x.__raw ?? x);
+  const phu = [['chuyến đi', personal && upcomingTripCard()], ['học và tập', personal && learnCard()], ['đọc sách', dangDoc() ? '' : todayReadCard()], ['ngày lễ', leCard(gToday)], ['nên liên lạc', personal && goiYCard()], ['ngày này năm xưa', namXuaCard(t)]].filter(([, x]) => co(x));
   return html`
     ${topCard(t)}
-    ${!statFilter ? askTipCard() : ''}
-    <div class="today ${off ? 'no-rail' : ''}">
+    ${healthCard()}
+    <div class="today">
       <div class="today-main">
-        ${!statFilter ? o(0, deskCard({ t, ev: deskEv, cand: deskCand, cho: waitingCount(), pri: todayPriorities(), agenda: html`${items.length ? agenda : ''}${due.map((v) => taskRow(v))}`, agendaN: items.length + due.length })) : ''}
-        ${o(0, inboxCard())}
-        ${o(2, tabs)}${o(3, stats)}
-        ${!statFilter ? o(4, healthCard()) : ''}
-        <div class="tw" style="order:9"><div class="grid today-grid">${body}</div></div>
-        ${!statFilter ? o(10, weeklyCta()) : ''}
-        ${!off ? o(11, closeDayCard()) : ''}
+        ${o(0, deskCard({ t, ev: deskEv, cand: deskCand, cho: waitingCount(), pri: todayPriorities(), agenda: html`${items.length ? agenda : ''}${due.map((v) => taskRow(v))}`, agendaN: items.length + due.length }))}
+        ${o(1, weeklyCta())}
+        ${p.h >= 18 && personal ? o(1, closeDayCard()) : ''}
+        ${o(2, html`<section class="card xl"><h3 class="card-title">Cần xử lý</h3>${tabs}${stats}<div class="xl-than">${body}${co(body) || statFilter ? '' : html`<p class="hint">Không có việc quá hạn hay văn bản sắp hạn 👏</p>`}</div>${inboxCard()}</section>`)}
       </div>
       <aside class="today-rail" aria-label="Cá nhân">
-        ${!off ? o(5, learnCard()) : ''}
-        ${o(5, todayReadCard())}
-        ${o(5, namXuaCard(t))}
-        ${o(6, leCard(gToday))}
-        ${!off ? html`${o(7, upcomingTripCard())}${o(7, goiYCard())}${o(8, habitStrip())}` : ''}
+        ${dangDoc() ? o(3, todayReadCard()) : ''}
+        ${personal ? o(3, habitStrip()) : ''}
+        ${phu.length ? o(4, html`<details class="card tn-them"><summary><b>Xem thêm</b><small>${phu.map(([k]) => k).join(' · ')}</small></summary><div class="tn-ds">${phu.map(([, x]) => x)}</div></details>`) : ''}
+        ${p.h < 18 && personal ? o(5, closeDayCard()) : ''}
       </aside>
     </div>`;
 }
@@ -461,7 +459,7 @@ function askTipCard() {
   if (localStorage.getItem('bnth.askTip') === today()) return '';
   const used = askUsed();
   const [, q, note] = tipOfDay(used, today());
-  return html`<div class="ask-tip"><span>💡</span><button class="ask-tip-q" data-ask-go="${q}"><small>Hỏi thử trong ô Tìm · đã dùng ${used.filter((x) => BOOK_IDS.includes(x)).length}/${BOOK_IDS.length} mẫu</small><b>“${q}”</b>${note ? html`<small>${note}</small>` : ''}</button><button class="icon-btn sm" data-ask-tip-off aria-label="Ẩn hôm nay">✕</button></div>`;
+  return html`<div class="ask-tip"><span>💡</span><button class="ask-tip-q" data-ask-go="${q}"><small>Hỏi thử · đã dùng ${used.filter((x) => BOOK_IDS.includes(x)).length}/${BOOK_IDS.length} mẫu</small><b>“${q}”</b>${note ? html`<small>${note}</small>` : ''}</button><button class="icon-btn sm" data-ask-tip-off aria-label="Ẩn hôm nay">✕</button></div>`;
 }
 function askBook() {
   const used = askUsed();
@@ -570,7 +568,7 @@ export function searchResults(q, rerender) {
   return html`${card}${cq ? ggSection(cq) : ''}${vkSection(q)}
     ${q && !cq ? (hits.length || hrN ? html`${srGroups(hits)}${hrN ? hrHitsHtml(hh) : ''}`
       : ans ? '' : html`<p class="empty big">Không thấy trong app kết quả cho “${q}”.</p>`)
-      : !q ? askBook() : cq.length < 3 ? html`<p class="hint">Gõ tên người sau “danh bạ”, vd: danh bạ Phạm Hồng Hải.</p>` : hits.length ? srGroups(hits) : ''}
+      : !q ? html`${askTipCard()}${askBook()}` : cq.length < 3 ? html`<p class="hint">Gõ tên người sau “danh bạ”, vd: danh bạ Phạm Hồng Hải.</p>` : hits.length ? srGroups(hits) : ''}
     ${dbHint}
     ${q && !cq ? (hits.length || hrN || ans
       ? html`<p class="ask-ai-more"><button class="link" data-ask-open data-ask-q="${q}">✨ Chưa đúng ý? Hỏi AI câu này</button></p>`

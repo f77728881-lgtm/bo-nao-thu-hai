@@ -109,6 +109,7 @@ export function deskCard({ t, ev, cand, cho = 0, pri = [], agenda = null, agenda
   const sub = nowMin >= CA[1][1] ? `${meetings} lịch hôm nay · hết giờ làm việc` : `${meetings} lịch hôm nay · còn ${dur(freeMin)} trống để tập trung`;
   return html`<section class="card desk">
     <h3 class="card-title">🗂️ Bàn làm việc <small class="desk-sub">${sub}</small></h3>
+    ${s ? html`<p class="desk-since">Từ lần xem trước: <a href="#/van-ban"><b>${s.vb.length}</b> văn bản mới</a> · <b>${s.xong.length}</b> việc xong${s.moi.length ? html` · <b>${s.moi.length}</b> việc mới` : ''} · <a href="#/cho"><b>${cho}</b> đang chờ</a></p>` : ''}
     <div class="desk-line" aria-label="Dải thời gian hôm nay">
       ${allFree.map(([a, b]) => html`<i class="dl-free" style="left:${pct(a)}%;width:${pct(b) - pct(a)}%" title="Trống ${hm(a)}–${hm(b)}"></i>`)}
       ${busy.map(([a, b]) => html`<i class="dl-busy" style="left:${pct(a)}%;width:${Math.max(pct(b) - pct(a), 0.8)}%" title="Bận ${hm(a)}–${hm(b)}"></i>`)}
@@ -127,13 +128,6 @@ export function deskCard({ t, ev, cand, cho = 0, pri = [], agenda = null, agenda
         ${pri.length ? (priDone.length ? html`<p class="desk-pri-done">★ Ưu tiên đã xong ${priDone.length}/${pri.length}${priDone.length === pri.length ? ' 🎉' : ''}</p>` : '')
           : html`<p class="hint desk-pri-hint">★ Tối nay Khép lại ngày, chọn 3 ưu tiên cho mai — sáng ra được xếp lên đầu.</p>`}
       </div>
-      ${s ? html`<div>
-        <h4 class="desk-h">Từ lần xem trước</h4>
-        <ul class="desk-since">
-          <li><a href="#/van-ban">📄 <b>${s.vb.length}</b> văn bản mới</a></li>
-          <li>✅ <b>${s.xong.length}</b> việc đã xong${s.moi.length ? html` · <b>${s.moi.length}</b> việc mới` : ''}</li>
-          <li><a href="#/cho">⏳ <b>${cho}</b> mục đang chờ người khác →</a></li>
-        </ul></div>` : ''}
     </div>
     ${agenda ? html`<div class="desk-agenda"><h4 class="desk-h">Lịch & việc hôm nay <small>${agendaN || ''}</small></h4>
       ${agendaN ? html`<ul class="list">${agenda}</ul>` : html`<p class="hint">Không có lịch hay việc nào hạn hôm nay.</p>`}</div>` : ''}

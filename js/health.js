@@ -13,7 +13,7 @@ export function healthCard() {
       const before = JSON.stringify(cache?.canh_bao || []);
       cache = r; at = Date.now(); loading = false;
       // Vẽ lại khi có thay đổi, nhưng không đóng bảng đang mở.
-      if (before !== JSON.stringify(r?.canh_bao || []) && onToday() && !document.querySelector('.sheet-wrap')) window.dispatchEvent(new HashChangeEvent('hashchange'));
+      if (before !== JSON.stringify(r?.canh_bao || []) && onToday() && !document.querySelector('.sheet-wrap')) document.dispatchEvent(new Event('bnth-rerender'));
     }).catch(() => { loading = false; at = Date.now(); });
   }
   const list = cache?.canh_bao || [];

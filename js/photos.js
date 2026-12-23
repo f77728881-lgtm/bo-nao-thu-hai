@@ -90,6 +90,20 @@ async function upload(blob, id) {
   return j.data.id;
 }
 
+/** Đặt lại một ảnh đã mất trên kho từ bản tải về. Trả false nếu kho vẫn còn ảnh đó (không đè). */
+export async function khoiPhucAnh(id, blob) {
+  if (isDemo()) return false;
+  const auth = Auth.session ? 's:' + Auth.session : 't:' + Auth.token;
+  const r = await fetch(`${BASE}/anh`, { method: 'POST', headers: { 'content-type': blob.type, 'x-bnth-auth': auth, 'x-bnth-khoi-phuc': id }, body: blob });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error?.message || 'Gửi ảnh lỗi');
+  if (j.data.da_co) return false;
+  const bmp = await toBitmap(blob);
+  await upload(await shrink(bmp, THUMB), id);
+  bmp.close?.();
+  return true;
+}
+
 /** Gửi ngay một ảnh (bìa sách…): trả mã ảnh. Cần mạng. */
 export async function uploadNow(file) {
   const { full, thumb } = await compress(file);

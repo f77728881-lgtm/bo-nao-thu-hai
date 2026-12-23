@@ -35,12 +35,12 @@ export function inboxCard() {
         <button class="chip ib-more" data-ib-act="morev|${v.id}" aria-label="Thao tác khác: đặt hạn, xong, bỏ" title="Đặt hạn · Xong · Bỏ">⋯</button>
       </div></div></li>`;
   const shown = [...notes.slice(0, 6).map(noteRow), ...tasks.slice(0, Math.max(0, 6 - Math.min(notes.length, 6))).map(taskRow)];
-  return html`<section class="card inbox-now">
-    <h3 class="card-title">📥 Cần xếp <span class="count">${total}</span></h3>
+  return html`<details class="inbox-now">
+    <summary>Cần xếp <span class="count">${total}</span></summary>
     <p class="hint">Xếp xong là biến mất · vuốt phải: chọn chỗ, vuốt trái: thao tác khác.</p>
     <ul class="list">${shown}</ul>
     ${total > shown.length ? html`<p class="more-link">Còn ${total - shown.length} mục: <a href="#/ghi-chu" data-open-inbox>ghi chú</a>${tasks.length ? html` · <a href="#/viec" data-rm-goto="loose">việc chưa xếp</a>` : ''}</p>` : ''}
-  </section>`;
+  </details>`;
 }
 
 /** Bảng chọn dự án đang chạy / lĩnh vực. extra: [[nhãn, giá trị]] thêm vào cuối. */

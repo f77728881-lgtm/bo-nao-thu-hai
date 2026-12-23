@@ -16,9 +16,12 @@ import { choView } from './cho.js';
 import { openRecord } from './form.js';
 import { parse, ghiChuTu } from './quickadd.js';
 import { docNhap, xoaNhap, dsNhap, theoDoiNhap } from './nhap.js';
-import { notesView, bindNotes, openNote } from './notes.js';
+import { notesView, bindNotes, openNote, notesQuery } from './notes.js';
 import { travelView, bindTravel, openTrip, setTravelTab } from './travel.js';
-import { settingsView, bindSettings, applyPrefs } from './settings.js';
+import { settingsView, bindSettings, applyPrefs, setPref } from './settings.js';
+import { veMoi, vePhanKhac } from './vedan.js';
+import { moBangLenh, dongBangLenh, dangMo } from './banglenh.js';
+import { batBaoTrung } from './trung.js';
 import { captureShare, handlePendingShare } from './share.js';
 import { journalView, bindJournal, openReview } from './review.js';
 import { lichConView } from './lichcon.js';
@@ -84,6 +87,11 @@ function parseHash() {
 /** Khóa nhận diện mục <details>: chỉ chữ và số (emoji có thể đã đổi thành icon). */
 const sumKey = (s) => s.textContent.replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
+// Mốc lần vẽ gần nhất: đồng bộ nền chỉ vẽ lại khi dữ liệu đổi, sang ngày mới, hoặc quá 5 phút (dải giờ, việc sắp tới).
+let veNgam = false, srcCu = '', dauCu = '', mocVe = '', lucVe = 0;
+const mocHien = () => { const s = store.getState(); return [s.ban, today(), document.body.dataset.route === 'cai-dat' ? [s.outbox.length, s.lastSync].join() : ''].join('|'); };
+function ghiMoc() { mocVe = mocHien(); lucVe = Date.now(); }
+
 function render() {
   if (!Auth.valid() && !store.all('viec').length && !isDemo()) return renderLogin();
   const [route, arg] = parseHash();
@@ -114,11 +122,21 @@ function render() {
   const newRoute = document.body.dataset.lastRoute !== route;
   if (newRoute && route === 'dia-diem') setPlaceSub(''); // bấm Địa điểm ở thanh dưới: về trang chính
   document.body.dataset.lastRoute = route;
-  main.innerHTML = view(arg).__raw;
+  const src = view(arg).__raw;
+  // Hôm nay và Ghi chú: chỉ thay khối nào khác lần vẽ trước. Màn khác vẽ lại cả màn, trừ lần vẽ ngầm mà không có gì đổi.
+  const vePhan = route === 'hom-nay' || route === 'ghi-chu';
+  const nen = veNgam; veNgam = false;
+  const dau = route + '/' + (arg || '');
+  if (nen && !newRoute && !vePhan && src === srcCu && dau === dauCu) { ghiMoc(); renderStatus(); return; }
+  srcCu = src; dauCu = dau;
+  if (vePhan && !newRoute) vePhanKhac(main, src, route === 'ghi-chu' ? (h) => bindNotes(h, render) : null);
+  else if (vePhan) { veMoi(main, src); if (route === 'ghi-chu') bindNotes(main, render); }
+  else main.innerHTML = src;
+  ghiMoc();
   if (newRoute) { main.classList.remove('view-enter'); void main.offsetWidth; main.classList.add('view-enter'); } // hiện dần khi đổi màn
   if (openKeys.size) main.querySelectorAll('details > summary').forEach((s) => { if (openKeys.has(sumKey(s))) s.parentElement.open = true; });
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === route || ((route === 'bang' || route === 'van-khan') && a.dataset.route === 'them') || ((route === 'ma-tran' || route === 'kanban' || route === 'cho') && a.dataset.route === 'viec')));
-  if (route === 'ghi-chu') bindNotes(main, render);
+  if (route === 'ghi-chu') { const o = main.querySelector('#note-search'); if (o && o !== document.activeElement) o.value = notesQuery(); }
   if (route === 'hanh-trinh') bindTravel(main, render);
   if (route === 'dia-diem') bindPlaces(main, render, (k) => { setTravelTab(k); location.hash = '#/hanh-trinh'; });
   if (route === 'nguoi') bindPeople(main, render);
@@ -139,7 +157,7 @@ function render() {
   if (route === 'danh-ba') main.querySelectorAll('[data-contact-tab]').forEach((b) => b.addEventListener('click', () => { V.setContactTab(b.dataset.contactTab); render(); }));
   if (keepFocus || route === 'tim') {
     const inp = document.getElementById(focusId || 'search-input');
-    if (inp) { inp.focus(); if (keepFocus) inp.setSelectionRange(caret, caret); }
+    if (inp && inp !== document.activeElement) { inp.focus(); if (keepFocus) inp.setSelectionRange(caret, caret); }
   }
   renderStatus();
   const nc = V.navCounts();
@@ -198,7 +216,8 @@ function openFailed() {
 document.addEventListener('click', async (e) => {
   const hint = e.target.closest?.('main .hint');
   if (hint && !e.target.closest('a,button,input,select,label') && (hint.scrollHeight > hint.clientHeight + 2 || hint.classList.contains('open'))) { hint.classList.toggle('open'); return; }
-  const tip =e.target.closest('[data-ask-go],[data-ask-tip-off]');
+  if (e.target.closest('[data-bang-lenh]')) { e.preventDefault(); moBangLenh(lamLenh); return; }
+  const tip = e.target.closest('[data-ask-go],[data-ask-tip-off]');
   if (tip) {
     if (tip.matches('[data-ask-tip-off]')) { localStorage.setItem('bnth.askTip', today()); tip.closest('.ask-tip')?.remove(); return; }
     searchQ = tip.dataset.askGo; location.hash = '#/tim'; return;
@@ -294,6 +313,31 @@ function bindSearchResults() {
   }));
 }
 
+// Bảng lệnh: ⌘K (Mac) hoặc Ctrl+K, mở được cả khi đang gõ dở.
+const lamLenh = {
+  taoGhiChu: async (t, checklist = false) => {
+    if (!t) { openNote(null, { checklist }); return; }
+    try { const r = await store.createRec('ghi_chu', { ...ghiChuTu(t), nhan: ['#0_Inbox'] }); toast('Đã thêm ghi chú vào Inbox', { kind: 'ok', actionLabel: 'Mở', onAction: () => openNote(r.id) }); } catch (err) { errorToast(err); }
+  },
+  taoViec: async (q) => {
+    const p = reshape(parse(q, { areas: store.all('linh_vuc'), projects: store.all('du_an') }), 'viec', q);
+    try { const r = await store.createRec('viec', p.data); toast(`Đã thêm việc: ${r.ten}`, { kind: 'ok', actionLabel: 'Mở', onAction: () => openRecord('viec', r.id) }); } catch (err) { errorToast(err); }
+  },
+  taoLoai: (t) => openRecord(t, null),
+  nhapNhanh: () => openQuickAdd(),
+  dongBo: () => { gcal.refresh(); store.sync(); toast('Đang đồng bộ…'); },
+  khepNgay: () => openReview(),
+  hoi: (q) => openAsk(parseHash()[0], q),
+  doiSangToi: () => { setPref('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); render(); },
+  moBanGhi: (t, id) => openTarget(t + '/' + id, false),
+  diToi: (r) => { if (parseHash()[0] === r) render(); else location.hash = '#/' + r; },
+  tim: (q) => { searchQ = q; if (parseHash()[0] === 'tim') render(); else location.hash = '#/tim'; }
+};
+document.addEventListener('keydown', (e) => {
+  if (dangMo() || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
+  if (!store.schema() || document.querySelector('.login')) return;
+  e.preventDefault(); moBangLenh(lamLenh);
+});
 document.addEventListener('keydown', (e) => {
   // Đang gõ (ô nhập, ô chữ, ô soạn trực tiếp của ghi chú, bộ gõ tiếng Việt đang ghép chữ): không bắt phím tắt.
   const ae = document.activeElement;
@@ -462,21 +506,28 @@ async function start() {
   document.body.classList.add('boot'); setTimeout(() => document.body.classList.remove('boot'), 1800);
   Auth.load();
   await store.init();
-  const rerender = debounce(() => {
+  let batBuoc = false, choKhung = null;
+  const veLai = debounce(() => {
     const ae = document.activeElement;
+    if (!batBuoc && mocHien() === mocVe && Date.now() - lucVe < 5 * 60e3) { renderStatus(); return; }
     // Đang gõ trong ô tìm: chỉ làm mới kết quả, không vẽ lại ô gõ (tránh ngắt bộ gõ tiếng Việt).
-    if (ae?.id === 'search-input') { refreshSearch(); renderStatus(); return; }
+    if (ae?.id === 'search-input') { batBuoc = false; refreshSearch(); ghiMoc(); renderStatus(); return; }
     if (ae?.matches?.('#note-search, [data-hr-q]')) { renderStatus(); return; }
-    if (!document.querySelector('.sheet-wrap') && !ae?.closest?.('[data-doffice-form]')) render(); else renderStatus();
+    if (document.querySelector('.sheet-wrap') || ae?.closest?.('[data-doffice-form]')) {
+      renderStatus(); clearTimeout(choKhung); choKhung = setTimeout(veLai, 600); return; // vẽ khi khung đã đóng
+    }
+    batBuoc = false; veNgam = true; render(); veNgam = false;
   }, 60);
-  store.subscribe(rerender);
+  const epVe = () => { batBuoc = true; veLai(); };
+  store.subscribe(veLai);
   store.subscribe(() => refreshBar());
   mountReadBar();
   startPhotoQueue();
-  gcal.subscribe(rerender);
-  weather.subscribe(rerender);
+  gcal.subscribe(epVe);
+  weather.subscribe(epVe);
+  batBaoTrung();
   Auth.onChange((ok) => { if (ok) store.sync(); render(); });
-  window.addEventListener('hashchange', () => { closeSheet(); render(); });
+  window.addEventListener('hashchange', () => { dongBangLenh(); closeSheet(); render(); });
   render();
   setTimeout(handlePendingShare, 300);
   setTimeout(() => { thanhNhap(); store.subscribe(thanhNhap); }, 900);

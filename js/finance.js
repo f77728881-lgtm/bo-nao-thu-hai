@@ -204,7 +204,7 @@ export function openThem(rerender, preset = {}) {
       ${loai !== 'Chuyển nội bộ' ? html`<h5 class="hr-sub">Danh mục</h5><div class="tc-chips">${dms.length ? dms.map((d) => html`<button class="chip ${dmId === d.id ? 'on' : ''}" data-dm="${d.id}">${d.bieu_tuong || ''} ${d.ten}</button>`) : html`<small class="hint">Chưa có danh mục — giao dịch sẽ vào Chờ duyệt.</small>`}</div>` : ''}
       ${TK().length ? html`<h5 class="hr-sub">${loai === 'Chuyển nội bộ' ? 'Từ' : 'Nguồn tiền'}</h5><div class="tc-chips">${TK().map((t) => html`<button class="chip ${tkId === t.id ? 'on' : ''}" data-tk="${t.id}">${t.ten}</button>`)}</div>` : ''}
       ${loai === 'Chuyển nội bộ' && TK().length ? html`<h5 class="hr-sub">Đến</h5><div class="tc-chips">${TK().map((t) => html`<button class="chip ${tkDen === t.id ? 'on' : ''}" data-tkden="${t.id}">${t.ten}</button>`)}</div>` : ''}
-      <div class="field" style="margin-top:10px"><label>Ngày</label><input type="date" data-ngay value="${preset.ngay || today()}"></div>
+      <div class="field" style="margin-top:10px"><label>Ngày</label><input type="date" data-ngay aria-label="Ngày" value="${preset.ngay || today()}"></div>
       <button class="btn btn-primary tc-luu" data-luu>Lưu</button>`.__raw;
     const tien = box.querySelector('[data-tien]'), xem = box.querySelector('[data-xem]');
     tien.oninput = () => { const n = docSoTien(tien.value); xem.textContent = n ? tien_(n) : ''; };

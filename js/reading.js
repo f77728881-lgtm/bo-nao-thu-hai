@@ -49,7 +49,7 @@ export function openReadStart(habitId) {
       <label class="rs-lab">Thời gian (tối thiểu 30 phút)</label>
       <div class="opts">${MINS.map((m) => html`<button class="opt ${m === mins ? 'on' : ''}" data-rs-min="${m}">${m} phút</button>`)}</div>
       <label class="rs-lab">Bắt đầu từ trang</label>
-      <input class="rs-page" data-rs-from type="number" inputmode="numeric" value="${b && b.trang_hien_tai ? Number(b.trang_hien_tai) + 1 : ''}" placeholder="vd: 1">
+      <input class="rs-page" data-rs-from aria-label="Đọc từ trang" type="number" inputmode="numeric" value="${b && b.trang_hien_tai ? Number(b.trang_hien_tai) + 1 : ''}" placeholder="vd: 1">
       <p class="hint">Hết giờ app tự tích thói quen${h ? ` “${h.ten}”` : ''}, kể cả khi anh tắt màn hình. Dừng sớm từ 2 phút vẫn được tính mức 2 phút.</p>
       <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary" data-rs-go>▶ Bắt đầu ${mins} phút</button></div>`.__raw;
   };
@@ -270,7 +270,7 @@ export function askPages(id) {
   box.className = 'read-after';
   box.innerHTML = html`
     <p>${b ? html`<b>${b.ten}</b> · ` : ''}${p.so_phut || p.so_phut_dat} phút${p.tu_trang ? ` · từ trang ${p.tu_trang}` : ''}</p>
-    ${b ? html`<label class="rs-lab">Đọc đến trang</label><input class="rs-page" data-ra-page type="number" inputmode="numeric" value="${p.den_trang || ''}" placeholder="${b.so_trang ? 'trên tổng ' + b.so_trang : 'số trang'}">` : ''}
+    ${b ? html`<label class="rs-lab">Đọc đến trang</label><input class="rs-page" data-ra-page aria-label="Đọc đến trang" type="number" inputmode="numeric" value="${p.den_trang || ''}" placeholder="${b.so_trang ? 'trên tổng ' + b.so_trang : 'số trang'}">` : ''}
     <label class="rs-lab">Câu/ý tâm đắc (không bắt buộc, lưu thành ghi chú)</label>
     <textarea data-ra-note rows="3" placeholder="Chép một câu hay, hoặc điều anh muốn áp dụng…"></textarea>
     ${b && b.so_trang ? html`<label class="switch"><input type="checkbox" data-ra-done><span></span> Đã đọc xong cuốn này</label>` : ''}
@@ -523,8 +523,8 @@ export function openGoal() {
   const g = goalOf(y);
   const box = document.createElement('div');
   box.innerHTML = html`
-    <label class="rs-lab">Số cuốn trong năm ${y}</label><input class="rs-page" data-g-books type="number" inputmode="numeric" value="${g?.so_sach || 12}">
-    <label class="rs-lab">Phút đọc mỗi ngày</label><input class="rs-page" data-g-mins type="number" inputmode="numeric" value="${g?.phut_ngay || 30}">
+    <label class="rs-lab">Số cuốn trong năm ${y}</label><input class="rs-page" data-g-books aria-label="Số cuốn trong năm" type="number" inputmode="numeric" value="${g?.so_sach || 12}">
+    <label class="rs-lab">Phút đọc mỗi ngày</label><input class="rs-page" data-g-mins aria-label="Phút đọc mỗi ngày" type="number" inputmode="numeric" value="${g?.phut_ngay || 30}">
     <p class="hint">Tháng = số cuốn năm ÷ 12; tuần = phút mỗi ngày × 7. Đánh dấu “Dự định đọc trong tháng này” trên từng cuốn để lên kế hoạch tháng.</p>
     <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary" data-g-save>Lưu</button></div>`.__raw;
   const sheet = openSheet(box, { title: '🎯 Mục tiêu đọc' });

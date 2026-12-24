@@ -82,7 +82,7 @@ export function openReadStart(habitId) {
   });
 }
 
-function askNotify() {
+export function askNotify() {
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
 }
 
@@ -244,7 +244,7 @@ async function finish(p) {
   } catch (e) { errorToast(e); }
 }
 
-function chime() {
+export function chime() {
   try {
     if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 500]);
     const C = window.AudioContext || window.webkitAudioContext;

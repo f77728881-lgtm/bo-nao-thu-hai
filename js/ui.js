@@ -1,4 +1,5 @@
 // Thành phần giao diện dùng chung.
+import { nhanCon, dongCon } from './viecon.js';
 import { html, raw, esc, whenLabel, dayOf, today } from './util.js';
 import * as store from './store.js';
 import { icon, iconHtml } from './icons.js';
@@ -32,6 +33,7 @@ export const TABLE_META = {
   nhat_ky_ngay: { icon: '🌙', ic: 'moon', label: 'Nhật ký ngày', plural: 'Nhật ký ngày' },
   the_hoc: { icon: '🀄', ic: 'note', label: 'Câu cần nhớ', plural: 'Sổ câu' },
   sach: { icon: '📕', ic: 'book', label: 'Sách', plural: 'Tủ sách' },
+  phien_lam: { icon: '⏱', ic: 'clock', label: 'Lượt tập trung', plural: 'Lượt tập trung' },
   phien_doc: { icon: '📖', ic: 'note', label: 'Phiên đọc', plural: 'Phiên đọc' },
   gia_thi_truong: { icon: '💵', ic: 'list', label: 'Tỉ giá & vàng', plural: 'Tỉ giá & vàng' },
   muc_tieu_doc: { icon: '🎯', ic: 'spark', label: 'Mục tiêu đọc', plural: 'Mục tiêu đọc' },
@@ -60,7 +62,7 @@ export const LABELS = {
   tan_suat: 'Tần suất', ngay_trong_tuan: 'Các ngày (T2, T3… CN)', so_lan_tuan: 'Số lần/tuần', gio_nhac: 'Giờ (HH:mm)', muc_tieu: 'Mục tiêu',
   bat_dau: 'Bắt đầu', thoi_quen_id: 'Thói quen', lo_trinh_id: 'Lộ trình', so_tuan: 'Số tuần', cach_hoc: 'Cách học/tập mỗi buổi',
   tuan: 'Tuần', thu_tu: 'Thứ tự', gio: 'Giờ', bai_tap: 'Bài tập', tai_lieu: 'Tài liệu (link)', cam_nhan: 'Cảm nhận', ngay_xong: 'Ngày xong', gia_tri: 'Giá trị', buoi_id: 'Buổi',
-  ngan_sach: 'Ngân sách (đ)', chi_phi: 'Chi phí thực tế (đ)', album: 'Link album ảnh', anh_bia: 'Ảnh bìa (link)'
+  ngan_sach: 'Ngân sách (đ)', chi_phi: 'Chi phí thực tế (đ)', album: 'Link album ảnh', anh_bia: 'Ảnh bìa (link)', viec_con: 'Việc con', lam_luc: 'Xếp làm lúc'
 };
 export const label = (k) => LABELS[k] || k;
 
@@ -202,9 +204,11 @@ export function taskRow(v, { showArea = true } = {}) {
         ${v.trang_thai !== 'Chưa bắt đầu' && !done ? html`<span class="tag ${statusClass(v.trang_thai)}">${v.trang_thai}</span>` : ''}
         ${showArea && v.linh_vuc_id ? html`<span class="tag">${areaName(v.linh_vuc_id)}</span>` : ''}
         ${proj ? html`<span class="tag">📁 ${proj.ten}</span>` : ''}
+        ${nhanCon(v)}
         ${v.lap_lai && !done ? html`<span class="tag">↻ ${tenLap(v.lap_lai)}</span>` : ''}
         ${v._pending ? html`<span class="tag tag-pending">chờ gửi</span>` : ''}
       </div>
+      ${dongCon(v)}
     </div>
     ${hoverActions(v)}
   </li>`;

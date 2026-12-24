@@ -87,7 +87,7 @@ export function todayView() {
   const deskEv = [...events.filter((e) => !isDofEvent(e) || isMine(e.ten)), ...gToday.filter((e) => !DOF_TITLE.test(e.ten) || isMine(e.ten)), ...conToday];
   const seen = new Set(), deskCand = [];
   const pushC = (v) => { if (v && isOpen(v) && !seen.has(v.id)) { seen.add(v.id); deskCand.push(v); } };
-  todayPriorities().forEach(pushC); overdue.forEach(pushC); due.forEach(pushC);
+  todayPriorities().forEach(pushC); tasks.filter((v) => dayOf(v.lam_luc) === t).sort(byWhen('lam_luc')).forEach(pushC); overdue.forEach(pushC); due.forEach(pushC);
   tasks.filter((v) => v.gap && v.quan_trong).sort(byWhen('han')).forEach(pushC);
   tasks.filter((v) => v.trang_thai === 'Đang làm').sort(byWhen('han')).forEach(pushC);
   tasks.filter((v) => v.han && dayOf(v.han) <= addDays(t, 3)).sort(byWhen('han')).forEach(pushC);
@@ -139,6 +139,18 @@ export function todayView() {
         ${p.h < 18 && personal ? o(5, closeDayCard()) : ''}
       </aside>
     </div>`;
+}
+
+/** Lịch của anh trong một ngày (sự kiện, lịch Google, giờ đưa đón con; bỏ lịch cấp trên và lịch công ty khác), dùng cho Lịch ngày. */
+export function lichCuaAnh(d) {
+  const [tu, den] = gridRange(d.slice(0, 7));
+  const sk = store.all('su_kien').filter((e) => e.trang_thai !== 'Hủy').filter((e) => {
+    const s = dayOf(e.bat_dau); return (s <= d && (dayOf(e.ket_thuc) || s) >= d) || (e.lap_lai && s <= d && lapHom(e.lap_lai, s, d));
+  });
+  const g = khongTrung(gcal.eventsOn(d, gcal.eventsIn(tu, den)), [...conBuoi(d), ...sk]);
+  const cung = (s) => (s && s.length > 10 ? d + s.slice(10) : s);
+  return [...sk.filter((e) => !isDofEvent(e) || isMine(e.ten)).map((e) => (e.lap_lai && dayOf(e.bat_dau) !== d ? { ...e, bat_dau: cung(e.bat_dau), ket_thuc: cung(e.ket_thuc) } : e)),
+    ...g.filter((e) => !DOF_TITLE.test(e.ten || '') || isMine(e.ten)), ...conBuoi(d)].filter((e) => !isUpper(e.ten));
 }
 
 /** Học & tập hôm nay (cột phải): buổi học/tập + câu cần ôn. Ưu tiên việc đã gộp vào Bàn làm việc. */
@@ -436,6 +448,7 @@ export function calendarView() {
       ${gErr ? html`<p class="hint">⚠️ ${gErr}.</p>` : ''}
     </div>
     <div class="cal-layers">${[['co', '🏢 Công ty'], ['ca', '👤 Cá nhân'], ['nh', '🔔 Lời nhắc']].map(([k, l]) => html`<button class="chip ${layers[k] ? 'on' : ''}" data-cal-layer="${k}">${l}</button>`)}</div>
+    <p class="cal-ln"><button type="button" class="link" data-ln-toi="${calDay}">Mở Lịch ngày để xếp giờ làm ›</button></p>
     ${lunarCard(calDay, { compact: true })}
     ${section(`${weekdayName(calDay, true)} ${fmtDate(calDay, true)}`, [
       ...[...it.events.map((e) => [gcal.timeKey(e.bat_dau), eventRow(e)]), ...it.con.map((b) => [gcal.timeKey(b.bat_dau), conRow(b)]), ...it.g.map((e) => [gcal.timeKey(e.bat_dau), gcal.gcalRow(e)])]

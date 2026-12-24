@@ -3,6 +3,7 @@
 import * as store from './store.js';
 import { html, today, addDays, whenLabel } from './util.js';
 import { openSheet, toast, errorToast } from './ui.js';
+import { moTapTrung } from './taptrung.js';
 
 const keepTime = (han, d) => d + (han && han.length > 10 ? han.slice(10) : '');
 const nextMon = (t) => { const wd = new Date(t + 'T00:00:00Z').getUTCDay(); return addDays(t, ((8 - wd) % 7) || 7); };
@@ -34,12 +35,14 @@ export function openTaskActions(id, openFull, opt = {}) {
   box.innerHTML = html`<p class="hint">${v.ten}${v.han ? ' · hạn ' + whenLabel(v.han) : ''}</p>
     <h4 class="ios-g">Dời hạn</h4><div class="qa-grid">${b('0', 'Hôm nay')}${b('1', 'Mai')}${b('mon', 'Thứ 2 tới')}</div>
     <h4 class="ios-g">Trạng thái</h4><div class="qa-grid">${b('doing', 'Đang làm')}${b('wait', 'Chờ')}${b('done', 'Xong')}</div>
-    <div class="qa-grid" style="margin-top:12px">${b('gap', v.gap ? 'Bỏ gấp' : 'Gấp')}${b('open', 'Mở chi tiết')}${opt.archive ? b('arch', 'Bỏ (lưu trữ)') : ''}</div>`.__raw;
+    <div class="qa-grid" style="margin-top:12px">${b('gap', v.gap ? 'Bỏ gấp' : 'Gấp')}${b('xep', 'Xếp giờ làm')}${v.trang_thai !== 'Xong' ? b('tg', '▶ Tập trung') : ''}${b('open', 'Mở chi tiết')}${opt.archive ? b('arch', 'Bỏ (lưu trữ)') : ''}</div>`.__raw;
   const sh = openSheet(box, { title: 'Thao tác nhanh' });
   box.querySelectorAll('[data-k]').forEach((x) => (x.onclick = () => {
     sh.close();
     if (x.dataset.k === 'open') setTimeout(() => openFull?.(id), 200);
     else if (x.dataset.k === 'arch') opt.archive();
+    else if (x.dataset.k === 'tg') setTimeout(() => moTapTrung(id), 60);
+    else if (x.dataset.k === 'xep') document.dispatchEvent(new CustomEvent('bnth-xep', { detail: id }));
     else doQuick(id, x.dataset.k);
   }));
 }

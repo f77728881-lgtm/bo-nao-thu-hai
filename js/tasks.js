@@ -7,6 +7,7 @@ import { hoverActions, toast, errorToast } from './ui.js';
 import { icon } from './icons.js';
 import { parse } from './quickadd.js';
 import { tenLap } from './laplai.js';
+import { nhanCon, dongCon } from './viecon.js';
 
 const KEY = 'bnth.taskList';
 let cur = localStorage.getItem(KEY) || 'today';
@@ -68,7 +69,8 @@ function reminderRow(v, { context = true } = {}) {
     <div class="rm-main" data-open="viec/${v.id}">
       <div class="rm-title">${v.gap && v.quan_trong && !done ? html`<b class="rm-flag">!!</b> ` : v.quan_trong && !done ? html`<b class="rm-flag">!</b> ` : ''}${v.ten}</div>
       ${note ? html`<div class="rm-note">${note.slice(0, 120)}</div>` : ''}
-      <div class="rm-meta">${v.han ? html`<span class="${late ? 'late' : ''}">${whenLabel(v.han, { overdue: !done })}</span>` : ''}${context && proj ? html`<span>📁 ${proj.ten}</span>` : ''}${context && area ? html`<span>${area.bieu_tuong || '🗂'} ${area.ten}</span>` : ''}${isDof(v) ? html`<span>D-Office</span>` : ''}${v.lap_lai && !done ? html`<span title="Tích xong thì tự tạo kỳ sau">↻ ${tenLap(v.lap_lai)}</span>` : ''}</div>
+      <div class="rm-meta">${v.han ? html`<span class="${late ? 'late' : ''}">${whenLabel(v.han, { overdue: !done })}</span>` : ''}${context && proj ? html`<span>📁 ${proj.ten}</span>` : ''}${context && area ? html`<span>${area.bieu_tuong || '🗂'} ${area.ten}</span>` : ''}${isDof(v) ? html`<span>D-Office</span>` : ''}${v.lap_lai && !done ? html`<span title="Tích xong thì tự tạo kỳ sau">↻ ${tenLap(v.lap_lai)}</span>` : ''}${nhanCon(v)}</div>
+      ${dongCon(v)}
     </div>
     ${hoverActions(v)}
     <button class="rm-info" data-open="viec/${v.id}" aria-label="Chi tiết">${icon('dots')}</button>
@@ -121,7 +123,7 @@ export function tasksView() {
   const side = html`<div class="rm-side">
     <div class="rm-tiles">${SMART.map((s) => { const n = count(s.k); return html`<button class="rm-tile ${cur === s.k ? 'on' : ''} ${n ? '' : 'zero'}" style="--c:${s.color}" data-rm-list="${s.k}" aria-pressed="${cur === s.k}"><span class="rm-ti" style="background:${s.color}">${icon(s.ic)}</span><b>${n}</b>${s.k === 'done' ? html`<small class="rm-tsub">7 ngày</small>` : ''}<span class="rm-tn">${s.name}</span></button>`; })}</div>
     ${Object.entries(groups).map(([g, lists]) => lists.length ? html`<h4 class="rm-lg">${g}</h4>${sub(lists, 'p', 'Dự án')}${sub(lists, 'a', 'Lĩnh vực')}` : '')}
-    <div class="rm-views"><a class="rm-view" href="#/ma-tran">${icon('grid')} Ma trận ưu tiên</a><a class="rm-view" href="#/kanban">${icon('list')} Bảng Kanban</a></div>
+    <div class="rm-views"><a class="rm-view" href="#/lich-ngay">${icon('calendar')} Lịch ngày</a><a class="rm-view" href="#/ma-tran">${icon('grid')} Ma trận ưu tiên</a><a class="rm-view" href="#/kanban">${icon('list')} Bảng Kanban</a></div>
     <div class="rm-side-foot"><button class="link" data-new="du_an">＋ Dự án</button><button class="link" data-new="linh_vuc">＋ Lĩnh vực</button></div>
   </div>`;
   return html`<div class="rm ${mobileList ? 'in-list' : ''}">${side}<section class="rm-body">${listBody(cur)}</section></div>`;

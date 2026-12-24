@@ -129,7 +129,7 @@ function contextPrompts(table, r) {
   if (table === 'viec') {
     const ctx = `Việc “${r.ten}” (id ${r.id})${r.han ? `, hạn ${r.han}` : ''}${r.mo_ta ? `, mô tả: ${clip(r.mo_ta, 600)}` : ''}.\n`;
     return [
-      ['🪜 Chia nhỏ việc', ctx + 'Chia thành các bước nhỏ, ước lượng thời gian từng bước; tạo việc con sau khi tôi duyệt.'],
+      ['🪜 Chia nhỏ việc', ctx + 'Chia thành các bước nhỏ, ước lượng thời gian từng bước; ghi vào trường viec_con của việc này sau khi tôi duyệt.'],
       ['✍️ Soạn bản nháp', ctx + 'Soạn bản nháp sản phẩm của việc này (email, tờ trình, báo cáo…) để tôi chỉnh.']
     ];
   }

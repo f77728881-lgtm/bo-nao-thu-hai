@@ -9,16 +9,18 @@ import { askBox } from './claude.js';
 import { PRESETS, tenLap } from './laplai.js';
 import { THANH_PHO, TINH_CU } from './diadanh.js';
 import { relatedHtml } from './links.js';
+import { khungCon, batCon } from './viecon.js';
+import { tongPhut, gioPhut } from './taptrung.js';
 import { placeVisitsHtml, ciPhotos , placeGallery } from './places.js';
 
 // Trường hiện trước, theo bảng (còn lại xếp sau, trong mục "Thêm").
 const PRIMARY = {
-  viec: ['ten', 'han', 'gap', 'quan_trong', 'trang_thai', 'linh_vuc_id', 'du_an_id', 'mo_ta'],
+  viec: ['ten', 'viec_con', 'han', 'thoi_luong_phut', 'gap', 'quan_trong', 'trang_thai', 'linh_vuc_id', 'du_an_id', 'mo_ta'],
   van_ban: ['so_hieu', 'trich_yeu', 'han_xu_ly', 'vai_tro', 'trang_thai', 'loai', 'chieu', 'but_phe', 'link_doffice', 'yeu_cau_dv_gui'],
   su_kien: ['ten', 'bat_dau', 'ket_thuc', 'dia_diem', 'trang_thai', 'ket_qua', 'loai', 'mo_ta', 'nhac_truoc_phut'],
   ghi_chu: ['tieu_de', 'noi_dung', 'loai', 'nhan', 'ghim', 'url'],
   dia_diem: ['ten', 'dia_chi', 'dien_thoai', 'loai', 'trang_thai', 'danh_gia', 'mon_nen_thu', 'ghi_chu', 'link_goc'],
-  nguoi: ['ten', 'ten_goi', 'quan_he', 'vong', 'nhip_ngay', 'don_vi', 'chuc_vu', 'ngay_sinh', 'nam_sinh', 'gioi_tinh', 'mau_tinh_cach', 'noi_o', 'so_thich', 'tinh_cach', 'nguoi_than', 'ben', 'doi', 'xung_ho', 'chi', 'que_quan', 'da_mat', 'ngay_gio', 'mo_phan', 'gap_lan_dau', 'dien_thoai', 'email', 'ghi_chu'],
+  nguoi: ['ten', 'ten_goi', 'dau_hieu', 'nhom_gap', 'quan_he', 'vong', 'nhip_ngay', 'don_vi', 'chuc_vu', 'ngay_sinh', 'nam_sinh', 'gioi_tinh', 'mau_tinh_cach', 'noi_o', 'so_thich', 'tinh_cach', 'nguoi_than', 'ben', 'doi', 'xung_ho', 'chi', 'que_quan', 'da_mat', 'ngay_gio', 'mo_phan', 'gap_lan_dau', 'dien_thoai', 'email', 'ghi_chu'],
   qua_trinh: ['nguoi_id', 'tu', 'den', 'chuc_vu', 'don_vi', 'ghi_chu'],
   check_in: ['dia_diem_id', 'luc', 'ghi_chu', 'nguoi_ids'],
   ghi_nho: ['nguoi_ids', 'ngay', 'noi_dung', 'dia_diem_id'],
@@ -37,12 +39,12 @@ const PRIMARY = {
 };
 // Khi tạo mới chỉ hỏi chừng này (còn lại nằm trong "Thêm thông tin"); khi sửa thì hiện thêm các trường đã có giá trị.
 const CREATE = {
-  viec: ['ten', 'han', 'lap_lai', 'gap', 'quan_trong', 'du_an_id'],
+  viec: ['ten', 'viec_con', 'han', 'thoi_luong_phut', 'lap_lai', 'gap', 'quan_trong', 'du_an_id'],
   van_ban: ['so_hieu', 'trich_yeu', 'han_xu_ly', 'vai_tro', 'link_doffice'],
   dia_diem: ['ten', 'loai', 'link_goc', 'trang_thai'],
   su_kien: ['ten', 'bat_dau', 'ket_thuc', 'dia_diem', 'loai'],
   ghi_chu: ['tieu_de', 'noi_dung', 'nhan'],
-  nguoi: ['ten', 'ten_goi', 'quan_he', 'don_vi', 'so_thich'],
+  nguoi: ['ten', 'dau_hieu', 'ten_goi', 'quan_he', 'don_vi', 'so_thich'],
   du_an: ['ten', 'han', 'linh_vuc_id', 'ket_qua'],
   chuyen_di: ['ten', 'diem_den', 'tu_ngay', 'den_ngay', 'loai'],
   thoi_quen: ['ten', 'loai', 'gio_nhac', 'tan_suat', 'ban_2_phut', 'bieu_tuong'],
@@ -68,7 +70,9 @@ export function quickDay(k, t = today()) {
 
 // Nút ngày nhanh (Hôm nay, Mai…) chỉ ở trường hạn chính; ngày khác chọn bằng lịch để biểu mẫu gọn.
 const CHIP_FIELDS = new Set(['han', 'han_xu_ly']);
-function fieldInput(table, k, f, v) {
+const PHUT = [15, 30, 60, 120];
+function fieldInput(table, k, f, v, rec) {
+  if (table === 'viec' && k === 'viec_con') return khungCon({ id: rec?.id, viec_con: v }, !!rec);
   const id = `f-${k}`;
   const lab = html`<label for="${id}">${f.label || label(k)}${f.required ? html` <i class="req">*</i>` : ''}</label>`;
   if (k === 'lap_lai') {
@@ -83,7 +87,7 @@ function fieldInput(table, k, f, v) {
     case 'longtext':
       return html`<div class="field">${lab}<textarea id="${id}" name="${k}" rows="${k === 'noi_dung' ? 8 : 4}">${v || ''}</textarea></div>`;
     case 'num':
-      return html`<div class="field">${lab}<input id="${id}" name="${k}" type="number" step="any" inputmode="decimal" value="${v ?? ''}"></div>`;
+      return html`<div class="field">${lab}<input id="${id}" name="${k}" type="number" step="any" inputmode="decimal" value="${v ?? ''}">${table === 'viec' && k === 'thoi_luong_phut' ? html`<div class="date-chips" role="group" aria-label="Chọn nhanh">${PHUT.map((m) => html`<button type="button" class="dq ${+v === m ? 'on' : ''}" data-phut="${m}">${gioPhut(m)}</button>`)}</div>` : ''}</div>`;
     case 'enum':
       if (asChips(f)) return html`<div class="field">${html`<label>${f.label || label(k)}</label>`}<div class="seg seg-pick">${f.values.map((o) => html`<label><input type="radio" name="${k}" value="${o}" ${o === v ? raw('checked') : ''}><span>${o}</span></label>`)}</div></div>`;
       return html`<div class="field">${lab}<select id="${id}" name="${k}"><option value=""></option>${f.values.map((o) => html`<option ${o === v ? raw('selected') : ''}>${o}</option>`)}</select></div>`;
@@ -156,7 +160,7 @@ export function openRecord(table, id, defaults = {}, { phu = null, doi = false, 
   const primary = order.filter((k) => base.includes(k) || fields[k].required || (hasVal(v[k]) && (rec || fields[k].def === undefined || v[k] !== fields[k].def)));
   const rest = order.filter((k) => !primary.includes(k));
   const cell = (k) => {
-    const h = fieldInput(table, k, fields[k], v[k]).__raw;
+    const h = fieldInput(table, k, fields[k], v[k], rec).__raw;
     return raw(SHORT.has(fields[k].type) && !asChips(fields[k]) ? h.replace('class="field', 'class="half field') : h);
   };
 
@@ -187,6 +191,12 @@ export function openRecord(table, id, defaults = {}, { phu = null, doi = false, 
     el.dispatchEvent(new Event('change', { bubbles: true }));
     form.querySelectorAll(`[data-dq-for="${b.dataset.dqFor}"]`).forEach((x) => x.classList.toggle('on', x === b && b.dataset.dq !== 'x'));
   }));
+  form.querySelectorAll('[data-phut]').forEach((b) => b.addEventListener('click', () => {
+    const el = form.elements.thoi_luong_phut; el.value = +el.value === +b.dataset.phut ? '' : b.dataset.phut;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    form.querySelectorAll('[data-phut]').forEach((x) => x.classList.toggle('on', x.dataset.phut === el.value));
+  }));
+  if (table === 'viec') batCon(form);
   const dau = JSON.stringify(readForm(form, fields));
   const daDoi = () => doi || !!nhap || JSON.stringify(readForm(form, fields)) !== dau;
   const theo = theoDoiNhap(form, () => {
@@ -319,6 +329,10 @@ function extraFor0(table, rec) {
     const done = tasks.filter((t) => t.trang_thai === 'Xong').length;
     return html`<section class="sub"><h4>Việc của dự án <span class="count">${done}/${tasks.length} xong</span> <button type="button" class="link" data-new-task>+ Thêm việc</button></h4></section>`;
   }
+  if (table === 'viec') {
+    const t = tongPhut(rec.id), xong = rec.trang_thai === 'Xong';
+    return xong && !t.phut ? raw('') : html`<div class="vc-nut">${xong ? '' : html`<button type="button" class="btn btn-ghost" data-tg-mo="${rec.id}">▶ Tập trung</button><button type="button" class="btn btn-ghost" data-xep>Xếp giờ làm</button>`}${t.phut ? html`<span class="hint">Đã làm ${gioPhut(t.phut)}, ${t.luot} lượt</span>` : ''}</div>`;
+  }
   if (table === 'dia_diem') return html`${placeGallery(rec)}${placeTools(rec)}${placeVisitsHtml(rec)}`;
   if (table === 'check_in') { const p = store.get('dia_diem', rec.dia_diem_id); const la = rec.lat || p?.lat, ln = rec.lng || p?.lng;
     return html`${ciPhotos(rec)}${p ? html`<div class="place-tools">${la && ln ? html`<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${la},${ln}">🧭 Chỉ đường</a>` : ''}<button type="button" class="btn btn-ghost" data-share-place="${p.id}" data-share-ci="${rec.id}">📤 Chia sẻ vị trí</button></div>` : ''}`; }
@@ -343,6 +357,7 @@ function extraFor0(table, rec) {
 
 function wireExtra(form, table, rec) {
   if (!rec) return;
+  form.querySelector('[data-xep]')?.addEventListener('click', () => document.dispatchEvent(new CustomEvent('bnth-xep', { detail: rec.id })));
   form.querySelectorAll('[data-ev]').forEach((b) => b.addEventListener('click', async () => {
     const k = b.dataset.ev;
     try {

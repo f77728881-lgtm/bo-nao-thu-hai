@@ -9,6 +9,7 @@ const VIEW = [420, 1050];                    // dải hiển thị 7:00–17:30
 const MIN_GAP = 20;                          // khoảng trống ngắn hơn thì bỏ qua
 
 const hm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+const hm2 = (m) => hm(m).padStart(5, '0');
 const minOf = (iso) => { const s = String(iso || ''); return s.length >= 16 ? +s.slice(11, 13) * 60 + +s.slice(14, 16) : null; };
 const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)} giờ${m % 60 ? ' ' + (m % 60) + ' phút' : ''}` : `${m} phút`);
 
@@ -95,12 +96,17 @@ export function sinceLast(prev) {
 export function deskCard({ t, ev, cand, cho = 0, pri = [], agenda = null, agendaN = 0 }) {
   const priIds = new Set(pri.map((v) => v.id)), priDone = pri.filter((v) => v.trang_thai === 'Xong');
   const now = vnNow(), nowMin = now.h * 60 + now.mi;
-  const busy = busyBlocks(ev, t);
+  // Việc đã xếp giờ ở Lịch ngày giữ đúng giờ đó và chiếm chỗ; việc còn lại gợi ý vào khoảng trống.
+  const gio = (v) => (dayOf(v.lam_luc) === t ? minOf(v.lam_luc) : null);
+  const daXep = cand.filter((v) => gio(v) !== null);
+  const chiem = daXep.map((v) => ({ bat_dau: v.lam_luc, ket_thuc: `${t}T${hm2(Math.min(gio(v) + estMin(v), 1439))}` }));
+  const busy = busyBlocks([...ev, ...chiem], t);
   const allFree = freeSlots(busy, 0);
   const freeLeft = freeSlots(busy, nowMin);
   const freeMin = freeLeft.reduce((a, [x, y]) => a + y - x, 0);
   const meetings = ev.filter((e) => !e.ca_ngay && dayOf(e.bat_dau) === t && dayOf(e.ket_thuc || e.bat_dau) === t).length;
-  const rows = plan(cand.slice(0, 5), freeLeft);
+  const rows = [...daXep.map((v) => ({ v, phut: estMin(v), luc: gio(v) })), ...plan(cand.filter((v) => gio(v) === null).slice(0, Math.max(0, 5 - daXep.length)), freeLeft)]
+    .sort((a, b) => (a.luc ?? 9999) - (b.luc ?? 9999));
   const prev = seenMark(), s = sinceLast(prev);
   const pct = (m) => ((Math.min(Math.max(m, VIEW[0]), VIEW[1]) - VIEW[0]) / (VIEW[1] - VIEW[0]) * 100).toFixed(2);
   const ticks = [480, 600, 720, 840, 960];
@@ -120,10 +126,10 @@ export function deskCard({ t, ev, cand, cho = 0, pri = [], agenda = null, agenda
     ${timed.length && !agenda ? html`<div class="desk-ev">${timed.slice(0, 6).map((e) => html`<span class="desk-chip ${minOf(e.ket_thuc) !== null && dayOf(e.ket_thuc) === t && minOf(e.ket_thuc) < nowMin ? 'past' : ''}"><b>${hm(minOf(e.bat_dau))}</b> ${short(e.ten)}</span>`)}</div>` : ''}
     <div class="desk-cols">
       <div>
-        <h4 class="desk-h">Việc nên làm</h4>
+        <h4 class="desk-h">Việc nên làm <a class="desk-ln" href="#/lich-ngay">Lịch ngày ›</a></h4>
         ${rows.length ? html`<ul class="desk-plan">${rows.map(({ v, phut, luc }) => html`<li data-open="viec/${v.id}">
             <button class="check" data-toggle-task="${v.id}" aria-label="Đánh dấu xong"></button>
-            <span class="dp-t">${priIds.has(v.id) ? html`<b class="dp-pri" title="Ưu tiên chọn từ tối qua">★</b> ` : ''}${v.nguon === 'Doffice' || v.doffice_id ? html`<i class="dp-src" title="Việc từ D-Office">D-Office</i> ` : ''}${v.ten}</span><small>${luc !== null ? hm(luc) + ' · ' : ''}~${phut} phút</small></li>`)}</ul>`
+            <span class="dp-t">${priIds.has(v.id) ? html`<b class="dp-pri" title="Ưu tiên chọn từ tối qua">★</b> ` : ''}${v.nguon === 'Doffice' || v.doffice_id ? html`<i class="dp-src" title="Việc từ D-Office">D-Office</i> ` : ''}${v.ten}</span><small>${luc !== null ? hm(luc) + ' · ' : ''}~${phut} phút</small><button type="button" class="dp-tg" data-tg-mo="${v.id}" aria-label="Tập trung vào ${v.ten}">▶</button></li>`)}</ul>`
           : html`<p class="hint">Không còn việc nào cần xếp hôm nay 👏</p>`}
         ${pri.length ? (priDone.length ? html`<p class="desk-pri-done">★ Ưu tiên đã xong ${priDone.length}/${pri.length}${priDone.length === pri.length ? ' 🎉' : ''}</p>` : '')
           : html`<p class="hint desk-pri-hint">★ Tối nay Khép lại ngày, chọn 3 ưu tiên cho mai — sáng ra được xếp lên đầu.</p>`}

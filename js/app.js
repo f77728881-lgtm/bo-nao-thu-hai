@@ -37,6 +37,8 @@ import { openHabitWizard, openChain } from './habitwizard.js';
 import { startPhotoQueue } from './photos.js';
 import { paraView, bindPara } from './para.js';
 import { iconHtml } from './icons.js';
+import { lichNgayView, bindLichNgay, ngayDangXem, moXep, datNgay } from './lichngay.js';
+import { ganThanh } from './taptrung.js';
 import { placesView, bindPlaces, openCheckIn, setPlaceSub } from './places.js';
 import { peopleView, bindPeople, openPerson, openPersonNote, personInText } from './nguoi.js';
 import { bindKetNoiOnce } from './ketnoi_ui.js';
@@ -68,6 +70,7 @@ const ROUTES = {
   viec: () => tasksView(),
   'ma-tran': () => { V.setTaskMode('matrix'); return V.tasksView(); },
   kanban: () => { V.setTaskMode('kanban'); return V.tasksView(); },
+  'lich-ngay': () => lichNgayView(V.lichCuaAnh(ngayDangXem())),
   cho: () => choView(),
   'nhan-su': () => hrView(render),
   'tai-chinh': () => financeView(),
@@ -135,7 +138,7 @@ function render() {
   ghiMoc();
   if (newRoute) { main.classList.remove('view-enter'); void main.offsetWidth; main.classList.add('view-enter'); } // hiện dần khi đổi màn
   if (openKeys.size) main.querySelectorAll('details > summary').forEach((s) => { if (openKeys.has(sumKey(s))) s.parentElement.open = true; });
-  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === route || ((route === 'bang' || route === 'van-khan') && a.dataset.route === 'them') || ((route === 'ma-tran' || route === 'kanban' || route === 'cho') && a.dataset.route === 'viec')));
+  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === route || ((route === 'bang' || route === 'van-khan') && a.dataset.route === 'them') || ((route === 'ma-tran' || route === 'kanban' || route === 'lich-ngay' || route === 'cho') && a.dataset.route === 'viec')));
   if (route === 'ghi-chu') { const o = main.querySelector('#note-search'); if (o && o !== document.activeElement) o.value = notesQuery(); }
   if (route === 'hanh-trinh') bindTravel(main, render);
   if (route === 'dia-diem') bindPlaces(main, render, (k) => { setTravelTab(k); location.hash = '#/hanh-trinh'; });
@@ -147,6 +150,7 @@ function render() {
   if (route === 'para') bindPara(main);
   if (route === 'van-khan') { bindVanKhan(main, render); if (newRoute) window.scrollTo(0, 0); }
   if (route === 'viec') bindTasks(main, render);
+  if (route === 'lich-ngay') bindLichNgay(main, render, newRoute);
   if (route === 'nhan-su') bindHr(main, render);
   if (route === 'tai-chinh') bindFinance(main, render);
   if (route === 'tim') {
@@ -222,7 +226,7 @@ document.addEventListener('click', async (e) => {
     if (tip.matches('[data-ask-tip-off]')) { localStorage.setItem('bnth.askTip', today()); tip.closest('.ask-tip')?.remove(); return; }
     searchQ = tip.dataset.askGo; location.hash = '#/tim'; return;
   }
-  const t = e.target.closest('[data-nx-go],[data-top-add],[data-cal-layer],[data-doc-area],[data-rm-goto],[data-ask-open],[data-market],[data-rc],[data-read-start],[data-read-pages],[data-weather],[data-habit-new],[data-chain],[data-weekly],[data-habit-mini],[data-today-tab],[data-stat],[data-weather-loc],[data-flash],[data-review],[data-habit-toggle],[data-session],[data-trip],[data-lunar],[data-toggle-task],[data-open],[data-new],[data-task-mode],[data-doc-filter],[data-cal-day],[data-cal-nav],[data-cal-today],#sync-status,#fab,[data-nav-plus]');
+  const t = e.target.closest('[data-ln-toi],[data-nx-go],[data-top-add],[data-cal-layer],[data-doc-area],[data-rm-goto],[data-ask-open],[data-market],[data-rc],[data-read-start],[data-read-pages],[data-weather],[data-habit-new],[data-chain],[data-weekly],[data-habit-mini],[data-today-tab],[data-stat],[data-weather-loc],[data-flash],[data-review],[data-habit-toggle],[data-session],[data-trip],[data-lunar],[data-toggle-task],[data-open],[data-new],[data-task-mode],[data-doc-filter],[data-cal-day],[data-cal-nav],[data-cal-today],#sync-status,#fab,[data-nav-plus]');
   if (!t) return;
   if (t.closest('.sheet') && !t.matches('[data-toggle-task], .lk, .md-lk')) return; // trong biểu mẫu tự xử lý (trừ liên kết “Liên quan”)
   if (t.matches('[data-toggle-task]')) {
@@ -235,6 +239,7 @@ document.addEventListener('click', async (e) => {
     if (done) toast(`Xong: ${v.ten}`, { kind: 'ok', actionLabel: 'Hoàn tác', onAction: () => store.update('viec', v.id, { trang_thai: v.trang_thai }) });
     return;
   }
+  if (t.matches('[data-ln-toi]')) { datNgay(t.dataset.lnToi); location.hash = '#/lich-ngay'; return; }
   if (t.matches('[data-cal-layer]')) { V.toggleLayer(t.dataset.calLayer); render(); return; }
   if (t.matches('[data-rm-goto]')) { openTaskList(t.dataset.rmGoto); return; }
   if (t.matches('[data-doc-area]')) {
@@ -464,6 +469,7 @@ function openTarget(target, fromSheet, isBack = false) {
 }
 document.addEventListener('bnth-open', (e) => openTarget(e.detail, false));
 document.addEventListener('bnth-rerender', () => render());
+document.addEventListener('bnth-xep', (e) => { const d = parseHash()[0] === 'lich-ngay' ? ngayDangXem() : today(); moXep(e.detail, { d, ev: V.lichCuaAnh(d) }); });
 document.addEventListener('bnth-open-new', (e) => openRecord(e.detail.table, null, e.detail.data || {}));
 bindKetNoiOnce((id) => openPerson(id));
 
@@ -524,6 +530,7 @@ async function start() {
   store.subscribe(veLai);
   store.subscribe(() => refreshBar());
   mountReadBar();
+  ganThanh();
   startPhotoQueue();
   gcal.subscribe(epVe);
   weather.subscribe(epVe);
